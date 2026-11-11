@@ -1,0 +1,8 @@
+[
+  {
+    "movieSlug": "b3-manual-movie",
+    "room": "B3 Manual Room",
+    "startTime": "18:00",
+    "daysOfWeek": ["MON", "WED"]
+  }
+]

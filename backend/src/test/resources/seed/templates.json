@@ -1,0 +1,26 @@
+[
+  {
+    "movieSlug": "b3-seed-movie",
+    "room": "B3 Seed Room",
+    "startTime": "19:30",
+    "daysOfWeek": ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+  },
+  {
+    "movieSlug": "missing-slug",
+    "room": "B3 Seed Room",
+    "startTime": "21:00",
+    "daysOfWeek": ["FRI"]
+  },
+  {
+    "movieSlug": "b3-seed-movie",
+    "room": "Room 9",
+    "startTime": "10:00",
+    "daysOfWeek": ["SAT"]
+  },
+  {
+    "movieSlug": "b3-seed-movie",
+    "room": "B3 Seed Room",
+    "startTime": "08:00",
+    "daysOfWeek": ["FUNDAY"]
+  }
+]
