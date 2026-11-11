@@ -1,1 +1,95 @@
-{}
+{
+  "home": {
+    "nowShowing": "Đang chiếu",
+    "comingSoon": "Sắp chiếu",
+    "tabs": "Danh mục phim",
+    "allGenres": "Tất cả",
+    "genres": "Lọc theo thể loại",
+    "bookTickets": "Đặt vé",
+    "watchTrailer": "Xem trailer",
+    "directedBy": "Đạo diễn {{name}}",
+    "morePosters": "Phim khác",
+    "empty": "Chưa có phim trong mục này",
+    "emptyGenre": "Không có phim thuộc thể loại này",
+    "loading": "Đang tải phim"
+  },
+  "card": {
+    "details": "Thông tin phim {{title}}",
+    "hideDetails": "Ẩn thông tin phim {{title}}",
+    "book": "Đặt vé",
+    "release": "Khởi chiếu {{date}}",
+    "duration": "Thời lượng",
+    "country": "Quốc gia",
+    "audio": "Âm thanh",
+    "subtitles": "Phụ đề",
+    "genres": "Thể loại",
+    "age": "Phân loại"
+  },
+  "age": {
+    "P": "Phổ biến mọi độ tuổi",
+    "K": "Khuyến cáo phụ huynh cân nhắc",
+    "T13": "Cấm khán giả dưới 13 tuổi",
+    "T16": "Cấm khán giả dưới 16 tuổi",
+    "T18": "Cấm khán giả dưới 18 tuổi"
+  },
+  "movie": {
+    "back": "Quay lại",
+    "director": "Đạo diễn",
+    "cast": "Diễn viên",
+    "releaseDate": "Khởi chiếu",
+    "synopsis": "Tóm tắt",
+    "showSynopsis": "Xem thêm tóm tắt",
+    "hideSynopsis": "Thu gọn tóm tắt",
+    "trailer": "Trailer",
+    "playTrailer": "Phát trailer",
+    "trailerUnavailable": "Chưa có trailer",
+    "trailerFrame": "Trailer {{title}}",
+    "noSubtitles": "Không phụ đề",
+    "audio": "Âm thanh",
+    "subtitles": "Phụ đề",
+    "country": "Quốc gia",
+    "duration": "Thời lượng",
+    "loading": "Đang tải phim",
+    "notFound": "Không tìm thấy phim này",
+    "notFoundHint": "Đường dẫn có thể không đúng hoặc phim đã ngừng chiếu.",
+    "backHome": "Về trang chủ"
+  },
+  "showtimes": {
+    "heading": "Suất chiếu",
+    "dates": "Chọn ngày",
+    "loading": "Đang tải suất chiếu",
+    "noneYet": "Chưa có suất chiếu",
+    "noneYetHint": "Phim khởi chiếu ngày {{date}}",
+    "noneOnDay": "Không có suất chiếu trong ngày này",
+    "seatsLeft": "Còn {{count}} ghế"
+  },
+  "availability": {
+    "AVAILABLE": "Còn vé",
+    "ALMOST_FULL": "Sắp hết",
+    "SOLD_OUT": "Hết vé",
+    "SALES_CLOSED": "Ngừng bán"
+  },
+  "cinema": {
+    "eyebrow": "Rạp của chúng tôi",
+    "address": "Địa chỉ",
+    "hotline": "Hotline",
+    "hours": "Giờ mở cửa",
+    "map": "Xem bản đồ",
+    "mapNewTab": "(mở tab mới)",
+    "rooms": "Phòng chiếu",
+    "capacity": "{{count}} chỗ",
+    "singleSeats": "{{count}} ghế đơn",
+    "coupleSeats": "{{count}} ghế đôi",
+    "emptyRooms": "Rạp chưa có phòng chiếu",
+    "loading": "Đang tải thông tin rạp"
+  },
+  "states": {
+    "retry": "Thử lại"
+  },
+  "errorCodes": {
+    "fallback": "Đã có lỗi. Bạn thử lại giúp.",
+    "NOT_FOUND": "Không tìm thấy nội dung bạn yêu cầu.",
+    "VALIDATION_FAILED": "Yêu cầu không hợp lệ. Bạn thử lại.",
+    "INTERNAL_ERROR": "Đã có lỗi. Bạn thử lại sau."
+  }
+}

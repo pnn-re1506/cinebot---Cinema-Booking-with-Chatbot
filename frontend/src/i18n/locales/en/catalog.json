@@ -1,1 +1,95 @@
-{}
+{
+  "home": {
+    "nowShowing": "Now showing",
+    "comingSoon": "Coming soon",
+    "tabs": "Movies",
+    "allGenres": "All",
+    "genres": "Filter by genre",
+    "bookTickets": "Book tickets",
+    "watchTrailer": "Watch trailer",
+    "directedBy": "Directed by {{name}}",
+    "morePosters": "More movies",
+    "empty": "No movies in this category",
+    "emptyGenre": "No movies in this genre",
+    "loading": "Loading movies"
+  },
+  "card": {
+    "details": "Movie details {{title}}",
+    "hideDetails": "Hide movie details {{title}}",
+    "book": "Book tickets",
+    "release": "Release: {{date}}",
+    "duration": "Duration",
+    "country": "Country",
+    "audio": "Audio",
+    "subtitles": "Subtitles",
+    "genres": "Genres",
+    "age": "Age rating"
+  },
+  "age": {
+    "P": "General audiences",
+    "K": "Parental guidance",
+    "T13": "Ages 13 and over",
+    "T16": "Ages 16 and over",
+    "T18": "Ages 18 and over"
+  },
+  "movie": {
+    "back": "Back",
+    "director": "Director",
+    "cast": "Cast",
+    "releaseDate": "Release date",
+    "synopsis": "Synopsis",
+    "showSynopsis": "Show full synopsis",
+    "hideSynopsis": "Show less synopsis",
+    "trailer": "Trailer",
+    "playTrailer": "Play trailer",
+    "trailerUnavailable": "Trailer not available",
+    "trailerFrame": "Trailer for {{title}}",
+    "noSubtitles": "No subtitles",
+    "audio": "Audio",
+    "subtitles": "Subtitles",
+    "country": "Country",
+    "duration": "Duration",
+    "loading": "Loading movie",
+    "notFound": "This movie could not be found",
+    "notFoundHint": "The link may be wrong, or the movie is no longer listed.",
+    "backHome": "Back to home"
+  },
+  "showtimes": {
+    "heading": "Showtimes",
+    "dates": "Choose a date",
+    "loading": "Loading showtimes",
+    "noneYet": "No showtimes yet",
+    "noneYetHint": "Releases on {{date}}",
+    "noneOnDay": "No showtimes on this day",
+    "seatsLeft": "{{count}} seats left"
+  },
+  "availability": {
+    "AVAILABLE": "Available",
+    "ALMOST_FULL": "Almost full",
+    "SOLD_OUT": "Sold out",
+    "SALES_CLOSED": "Sales closed"
+  },
+  "cinema": {
+    "eyebrow": "Our cinema",
+    "address": "Address",
+    "hotline": "Hotline",
+    "hours": "Opening hours",
+    "map": "Open map",
+    "mapNewTab": "(opens a new tab)",
+    "rooms": "Rooms",
+    "capacity": "{{count}} seats",
+    "singleSeats": "{{count}} single seats",
+    "coupleSeats": "{{count}} couple seats",
+    "emptyRooms": "This cinema has no rooms yet",
+    "loading": "Loading cinema"
+  },
+  "states": {
+    "retry": "Try again"
+  },
+  "errorCodes": {
+    "fallback": "Something went wrong. Please try again.",
+    "NOT_FOUND": "We could not find what you asked for.",
+    "VALIDATION_FAILED": "That request was not valid. Please try again.",
+    "INTERNAL_ERROR": "Something went wrong. Try again in a moment."
+  }
+}
