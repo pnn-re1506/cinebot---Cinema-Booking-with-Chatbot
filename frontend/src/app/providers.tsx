@@ -4,6 +4,7 @@ import { useState } from "react";
 import { I18nextProvider } from "react-i18next";
 import { Toaster } from "@/components/ui/sonner";
 import { useIsMobile } from "@/components/ui/use-mobile";
+import { AuthProvider } from "@/features/auth/AuthProvider";
 import i18n from "@/i18n";
 import { createQueryClient } from "@/lib/queryClient";
 
@@ -18,7 +19,7 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <I18nextProvider i18n={i18n}>
       <QueryClientProvider client={client}>
-        {children}
+        <AuthProvider>{children}</AuthProvider>
         <AppToaster />
       </QueryClientProvider>
     </I18nextProvider>
