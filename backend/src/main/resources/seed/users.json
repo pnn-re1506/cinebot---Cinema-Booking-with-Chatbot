@@ -1,0 +1,29 @@
+{
+  "password": "Demo1234",
+  "users": [
+    {
+      "email": "member@cinebot.demo",
+      "fullName": "Demo Member",
+      "phone": "0900000001",
+      "role": "CUSTOMER",
+      "preferredLocale": "vi",
+      "vip": false
+    },
+    {
+      "email": "vip@cinebot.demo",
+      "fullName": "Demo VIP",
+      "phone": "0900000002",
+      "role": "CUSTOMER",
+      "preferredLocale": "vi",
+      "vip": true
+    },
+    {
+      "email": "admin@cinebot.demo",
+      "fullName": "Demo Admin",
+      "phone": "0900000003",
+      "role": "ADMIN",
+      "preferredLocale": "vi",
+      "vip": false
+    }
+  ]
+}
