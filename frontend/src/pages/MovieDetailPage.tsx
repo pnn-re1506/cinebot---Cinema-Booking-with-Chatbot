@@ -7,7 +7,6 @@ import { CatalogError } from "@/features/movies/CatalogStates";
 import { CatalogRouterLink } from "@/features/movies/CatalogRouterLink";
 import { AgeBadge } from "@/features/movies/AgeBadge";
 import { isNotFound } from "@/features/movies/problem";
-import { QueryGate } from "@/features/movies/QueryGate";
 import { useMovie } from "@/features/movies/queries";
 import { TrailerDialog } from "@/features/movies/TrailerDialog";
 import { useCatalogLanguage } from "@/features/movies/useCatalogLanguage";
@@ -21,14 +20,6 @@ import { cn } from "@/components/ui/utils";
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function MovieDetailPage() {
-  return (
-    <QueryGate titleKey="common:pages.movieDetail">
-      <MovieDetailScreen />
-    </QueryGate>
-  );
-}
-
-function MovieDetailScreen() {
   const { slug = "" } = useParams();
   const { t } = useTranslation("catalog");
   const movieQuery = useMovie(slug);

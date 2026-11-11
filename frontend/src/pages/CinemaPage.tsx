@@ -1,21 +1,12 @@
 import { Clock, MapPin, Phone } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { CatalogEmpty, CatalogError } from "@/features/movies/CatalogStates";
-import { QueryGate } from "@/features/movies/QueryGate";
 import { useCinema } from "@/features/movies/queries";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function CinemaPage() {
-  return (
-    <QueryGate titleKey="common:pages.cinema">
-      <CinemaScreen />
-    </QueryGate>
-  );
-}
-
-function CinemaScreen() {
   const { t } = useTranslation("catalog");
   const query = useCinema();
 

@@ -11,7 +11,6 @@ import { CatalogEmpty, CatalogError } from "@/features/movies/CatalogStates";
 import { CatalogRouterLink } from "@/features/movies/CatalogRouterLink";
 import { MovieCard } from "@/features/movies/MovieCard";
 import { presentMovie } from "@/features/movies/presentMovie";
-import { QueryGate } from "@/features/movies/QueryGate";
 import { useMovies } from "@/features/movies/queries";
 import { TrailerDialog } from "@/features/movies/TrailerDialog";
 import { useCatalogLanguage } from "@/features/movies/useCatalogLanguage";
@@ -20,14 +19,6 @@ import { cn } from "@/components/ui/utils";
 const focusRing = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function HomePage() {
-  return (
-    <QueryGate titleKey="common:pages.home">
-      <HomeScreen />
-    </QueryGate>
-  );
-}
-
-function HomeScreen() {
   const { t } = useTranslation("catalog");
   const [params, setParams] = useSearchParams();
   const comingSoon = params.get("tab") === "coming-soon";

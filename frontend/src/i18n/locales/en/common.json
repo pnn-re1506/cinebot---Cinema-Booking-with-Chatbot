@@ -59,5 +59,8 @@
     "adminSnacks": "Snacks",
     "adminBookings": "Bookings",
     "adminAuditLog": "Audit log"
+  },
+  "actions": {
+    "close": "Close"
   }
 }

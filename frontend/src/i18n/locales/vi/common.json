@@ -59,5 +59,8 @@
     "adminSnacks": "Bắp nước",
     "adminBookings": "Đơn đặt vé",
     "adminAuditLog": "Nhật ký"
+  },
+  "actions": {
+    "close": "Đóng"
   }
 }

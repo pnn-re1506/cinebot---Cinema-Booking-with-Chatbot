@@ -31,6 +31,9 @@ public class AuthRequestGuardFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        if ("OPTIONS".equals(request.getMethod())) {
+            return true;
+        }
         String uri = request.getRequestURI();
         return !(uri.equals("/api/auth") || uri.startsWith("/api/auth/"));
     }
