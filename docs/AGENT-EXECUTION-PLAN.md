@@ -137,8 +137,7 @@ flowchart LR
 
 | File (`backend/src/main/resources/seed/`) | Owner |
 | --- | --- |
-| `cinema.json`, `rooms.json`, `movies.json`, `genres.json`, `snacks.json` | B2 |
-| `templates.json` | B3 |
+| `cinema.json`, `rooms.json`, `movies.json`, `genres.json`, `snacks.json`, `templates.json` | B2 (templates reference movie slugs; B3 owns the loader) |
 | `users.json` (demo member, demo VIP, admin) | B4 |
 
 ### 4.4 Frontend namespaces and mocks
@@ -256,6 +255,8 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
   - Public `GET /api/movies`, `/api/movies/{slug}`, `/api/cinema`, `/api/snacks`, with translations by locale.
   - Redis cache for the catalogue.
   - An idempotent seed loader (profiles `local` and `demo`).
+  - Seed values from D-034 (cinema) and D-035 (movies approved by the owner); `templates.json` for the rolling schedule.
+  - Migration in V10–V19 adding `cinemas.opening_hours` and `cinemas.map_url`, required by the contract's `Cinema` schema.
 - **Tests:**
   - layout counts for each room;
   - the seed is idempotent;
@@ -263,9 +264,9 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 
 #### B3 Schedule
 - **Depends on:** G0.
-- **Owns:** `BE/schedule/**`, `BE/booking/infra/occupancy/**` (implements `ShowtimeOccupancy`, see §8), `seed/templates.json`.
+- **Owns:** `BE/schedule/**`, `BE/booking/infra/occupancy/**` (implements `ShowtimeOccupancy`, see §8).
 - **Deliverables:**
-  - Template and showtime entities.
+  - Template and showtime entities; a template seed loader that reads `seed/templates.json` (written by B2) and does nothing when the file is absent.
   - `RollingShowtimeGenerator`, run by a job, at startup, and through a lazy guard (BR-25).
   - Simulated occupancy: one walk-in `CONFIRMED` booking (channel `ADMIN`) per showtime, with its `sold_seats` (15–35%).
   - `GET /api/movies/{slug}/showtimes` and `GET /api/showtimes/{id}` with prices via `PricingService`.
@@ -666,7 +667,7 @@ These Java interfaces are the only way modules call each other (`ER-02`). W0-2 c
 
 | Port (package) | Methods (records live next to the interface) | Implemented by |
 | --- | --- | --- |
-| `catalog.application.CatalogQueryService` | `Optional<MovieSchedulingInfo> findMovie(long movieId)` → `(id, slug, durationMin, MovieStatus status, AgeRating ageRating)` | B2 |
+| `catalog.application.CatalogQueryService` | `Optional<MovieSchedulingInfo> findMovie(long movieId)` → `(id, slug, durationMin, MovieStatus status, AgeRating ageRating)`; `Optional<MovieSchedulingInfo> findMovieBySlug(String slug)`; `Optional<MovieDisplayInfo> findMovieDisplay(long movieId, Locale locale)` → `(id, slug, title /* localised, fallback vi */, AgeRating ageRating, durationMin, posterUrl, backdropUrl)` for the contract's `MovieRef` (D-036) | B2 |
 | `cinema.application.RoomLayoutService` | `RoomLayout getLayout(long roomId)` → `(roomId, roomName, cleanupMinutes, columns, List<LayoutRow>)`; `LayoutRow(label, SeatType, List<LayoutSeat>)`; `LayoutSeat(id, label, number, col, SeatType, boolean active)` | B2 |
 | `schedule.application.ScheduleQueryService` | `Optional<ShowtimeInfo> findShowtime(long showtimeId)` → `(id, movieId, roomId, Instant startsAt, Instant endsAt, ShowtimeStatus status)` | B3 |
 | `schedule.application.ShowtimeOccupancy` | `Map<Long,Integer> unavailableUnits(Collection<Long> showtimeIds)` (sold + held); `void simulateWalkIn(long showtimeId, long roomId, int percent, long seed)` (no orphans, `BR-26`) | **B3**, inside `booking/infra/occupancy/**` (booking owns `sold_seats`) |
@@ -682,7 +683,7 @@ These Java interfaces are the only way modules call each other (`ER-02`). W0-2 c
 - Each fallback is annotated `@Component` and `@Fallback` (`@Fallback` alone does not register a bean).
 - Writes throw: `SeatInventoryUnavailableException` for inventory, `UnsupportedOperationException("<port> not implemented yet (task <ID>)")` for the others.
 
-The implementing task **deletes its fallback file** (it owns that file).
+The implementing task **deletes its fallback file and its fallback test** (`BT/common/fallback/<Port>FallbackTest.java`); it owns both. `PortWiringTest` only checks that every port has a bean, so it never needs editing.
 
 ---
 

@@ -22,10 +22,9 @@ Last updated: 2026-11-11 (after gate G0).
 | Frontend | Skeleton: TypeScript, all routes as placeholders, API client + `authBridge`, i18n, MSW, tokens; 31 tests |
 | CI | `.github/workflows/backend.yml`, `frontend.yml` – both green on GitHub |
 
-**Waiting on the owner** (see `PROGRESS.md` §5):
-- **Q9** cinema name, address, hotline and **Q3** seed movies (8–12, now showing / coming soon, vi+en titles, duration, age rating, genres, credits, synopsis, YouTube trailer id) and poster source. Only **B2** needs them. The owner said they will send the details.
-- Open choice: launch the other six Wave 1 tasks (B1, B3, B4, F1, F2, F3) now, or wait and launch all seven together.
-- **D-031** rate-limit values were proposed by the integrator; the owner may change them.
+**Wave 1:** B1, B3, B4, F1, F2, F3 launched 2026-11-11 (see `PROGRESS.md` changelog). **B2 waits** for the owner to approve the 10 seed movies the integrator drafts (D-035: 6 now showing + 4 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
+
+**D-031** rate-limit values were proposed by the integrator; the owner may change them.
 
 ## 3. Sources of truth (read in this order)
 

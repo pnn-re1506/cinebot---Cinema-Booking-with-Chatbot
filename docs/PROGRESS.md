@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Last updated | 2026-11-11 |
-| Current phase | **Phase 0 done (G0 passed)** – Wave 1 next |
+| Current phase | **Wave 1 running** (B1, B3, B4, F1, F2, F3); B2 waits for the movie list |
 | Overall v1 progress | Documentation done; backend and frontend skeletons merged; features 0% |
 
 How to use this file (`ER-23`):
@@ -218,6 +218,9 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | D-030 | 2026-11-11 | A `PENDING_PAYMENT` booking cannot start a second payment (409); it returns to `HOLDING` only via a failed IPN, reconciliation, or a Demo Pay failure | Accepted (W0-1) |
 | D-031 | 2026-11-11 | Rate limits (operational, `cinebot.rate-limits.*`): login 10/min per IP, register 5/min per IP, booking lookup 5/min per IP (`BR-21`), hold creation 20/min per owner | Proposed by integrator; owner may change |
 | D-032 | 2026-11-11 | Spring Boot 3.5.x (not 4.x) for library compatibility (springdoc, ShedLock, Bucket4j); pnpm 12.4.2, Node 22 | Accepted (W0-2, W0-3) |
+| D-034 | 2026-11-11 | Cinema seed: **CineBot Lumière**, `123 Đường Demo, Quận 1, TP.HCM`, hotline `028 0000 0000`, opening hours `08:30 – 24:00` (clearly fictional demo values) | Confirmed by owner |
+| D-035 | 2026-11-11 | Seed movies: 10 real films (6 now showing, 4 coming soon), drafted by the integrator with verified official YouTube trailers, approved by the owner before B2 runs. Posters/backdrops are TMDB image URLs with TMDB attribution in the footer (added by the integrator after F1 merges, since F1 owns `common`) | Confirmed by owner (list pending) |
+| D-036 | 2026-11-11 | Port amendment before Wave 1: `CatalogQueryService.findMovieBySlug` and `findMovieDisplay` (`MovieDisplayInfo` for `MovieRef`); fallback tests split per port; `templates.json` moved from B3 to B2 | Integrator |
 | D-033 | 2026-11-11 | Schema details beyond §5.2: CHECKs on booking code length 8, `tickets.admits` in (1, 2), email types, discount day Mon–Fri, locales `vi`/`en`; `booking_snacks` PK `(booking_id, snack_id)`; FK lookup indexes | Accepted at G0 |
 
 ## 5. Open Questions
@@ -226,13 +229,13 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | --- | --- | --- |
 | ~~Q1~~ | ~~Confirm the assumed values D-006, D-008, D-010, D-015, D-019~~ — resolved 2026-11-11, all confirmed | — |
 | Q2 | Is VNPay sandbox registration done? (Needs a merchant sandbox account: TMN code + hash secret.) | Phase 4 / Wave 3 |
-| Q3 | Which seed movies and posters to use, and their image licensing (TMDB with attribution, or self-made posters)? | Phase 1 / Wave 1 (B2) |
+| Q3 | Approve the drafted list of 10 seed movies (D-035) | Wave 1 (B2) |
 | Q4 | Kiosk: what does "STT" mean (print sequence, ticket index in a booking, or queue number)? Should couple-seat tickets print as 1 or 2 tickets? | Phase 9 |
 | Q5 | Kiosk verification: last 4 digits of phone (assumed) or OTP? | Phase 9 |
 | Q6 | Chatbot LLM provider and monthly budget | Phase 8 |
 | Q7 | Hosting choice (sleep vs paid always-on), Redis provider (Upstash or host add-on) and domain name | Phase 7 / Wave 5 |
 | Q8 | Delete or archive the earlier drafts `PRD-CinemaBooking.md` and `frontend_review.md`? | Any time |
-| Q9 | Cinema name, street address and hotline for the seed `cinemas` row (shown in the footer and on `/cinema`); real or fictional demo values? | Wave 1 (B2) |
+| ~~Q9~~ | ~~Cinema name, address and hotline~~ — resolved by D-034 | — |
 
 ## 6. Risks
 
@@ -251,6 +254,7 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 
 | Date | Change |
 | --- | --- |
+| 2026-11-11 | **Wave 1 prepared.** Owner chose the cinema values (D-034) and the seed-movie approach (D-035). Integrator amended `CatalogQueryService` (D-036), split the fallback tests per port, moved `templates.json` to B2. Launched B1, B3, B4, F1, F2, F3; B2 waits for the movie list. |
 | 2026-11-11 | **W0-2 and W0-3 merged.** Backend skeleton (Spring Boot 3.5.16, V1 schema, ports with fallbacks, security, Redis infrastructure, 20 tests) and frontend skeleton (TypeScript, routes, API client, i18n, MSW, tokens and fonts, 31 tests). Added root `README.md`. Doc updates: `AGENT-EXECUTION-PLAN.md` §1.2 (pnpm 12, Node 22), W0-2 card, §8 record fields and fallback values; `ARCHITECTURE.md` §6.2 (rate-limit and ShedLock keys), §12 (profiles). D-031…D-033, Q9. |
 | 2026-11-11 | **W0-1 done.** Added `docs/api/openapi.yaml` (v1.0.0), `docs/api/README.md`, `redocly.yaml`, and the three shared fixture files. Clarified `BR-17`, `BR-18`, `BR-19a`, `BR-20`; added error codes to `ARCHITECTURE.md` §9.2 (D-027…D-030). |
 | 2026-11-11 | **Redis seat holds.** Owner confirmed all v1 decisions and chose Redis for holds. Updated `IMPLEMENTATION-PLAN.md` (rewritten), `ARCHITECTURE.md` (§6 rewritten, `sold_seats`, Redis everywhere, ADR 002/003/003a/010), `RULES.md` (BR-07, BR-09–BR-11, BR-19 rounding, ER-09, ER-10, ER-10a, ER-14, ER-16, ER-20, ER-21, ER-24, ER-25), `PRD.md` (confirmed values, FR-BKG-06a, NFRs), `DESIGN.md` (inventory-unavailable state, room-level blocked seats). Added `AGENT-EXECUTION-PLAN.md` and `.cursor/rules/*.mdc`. |
