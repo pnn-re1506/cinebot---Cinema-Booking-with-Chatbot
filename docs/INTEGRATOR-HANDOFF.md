@@ -22,7 +22,7 @@ Last updated: 2026-11-11 (after gate G0).
 | Frontend | Skeleton: TypeScript, all routes as placeholders, API client + `authBridge`, i18n, MSW, tokens; 31 tests |
 | CI | `.github/workflows/backend.yml`, `frontend.yml` – both green on GitHub |
 
-**Wave 1:** B1, B3, B4, F1, F2, F3 merged into local `main` (commit `60d0557` + docs), not pushed yet; G1 still needs B2, a Bugbot review, push and CI. Q10–Q12 are resolved (D-040…D-042); Q13 (empty-selection error code) is for B5b. **Follow-ups before G1:** implement D-042 in the schedule module (hide future showtimes of `ENDED` movies; small integrator fix or a focused fix task owning `BE/schedule/**`). **For B8:** change `MembershipPolicy.confirm` per D-041. **B2 waits** for the owner to approve the 10 seed movies the integrator drafts (D-035: 6 now showing + 4 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
+**Wave 1:** B1, B3, B4, F1, F2, F3 merged into local `main` (commit `60d0557` + docs), not pushed yet; G1 still needs B2, a Bugbot review, push and CI. Q10–Q12 are resolved (D-040…D-042); Q13 (empty-selection error code) is for B5b. **Follow-ups before G1:** implement D-042 in the schedule module (hide future showtimes of `ENDED` movies; small integrator fix or a focused fix task owning `BE/schedule/**`). **For B8:** change `MembershipPolicy.confirm` per D-041. **F2b** (home hero + poster-row carousels, D-043, owns `frontend/src/pages/HomePage.tsx` and `frontend/src/features/movies/**`) runs in parallel with B2. **B2 waits** for the owner to approve the 15 seed movies the integrator drafts (D-035: 10 now showing + 5 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
 
 **D-031** rate-limit values were proposed by the integrator; the owner may change them.
 
@@ -52,7 +52,7 @@ Last updated: 2026-11-11 (after gate G0).
    - read the key files; re-run the verification commands yourself (`AGENT-EXECUTION-PLAN.md` §1.3) in that worktree.
 5. **Merge** in the wave order: `git checkout main; git merge --no-ff <branch> -m "merge: <ID> <title>"`. Re-run both verification suites on `main`.
 6. **Bugbot review** on the wave diff (`review-bugbot` skill); **security review** at G2 and G3. (Skipped at G0: skeleton only.)
-7. **Docs:** resolve every deviation/question from the reports – update `AGENT-EXECUTION-PLAN.md`, `ARCHITECTURE.md`, etc.; in `PROGRESS.md` tick checklists, set gate status, add D-xxx decisions and Q-xxx questions, add a changelog row. Commit `docs: …`.
+7. **Docs:** add the wave's section to `docs/WAVE-SUMMARY.md` (owner-facing catch-up, plain English); resolve every deviation/question from the reports – update `AGENT-EXECUTION-PLAN.md`, `ARCHITECTURE.md`, etc.; in `PROGRESS.md` tick checklists, set gate status, add D-xxx decisions and Q-xxx questions, add a changelog row. Commit `docs: …`.
 8. **Clean up:** `git worktree remove <path>`, `git branch -d agent/<…>`.
 9. **Push** `main` (with consent). `gh` is not installed; check CI with the public API:
    `Invoke-RestMethod "https://api.github.com/repos/pnn-re1506/cinebot---Cinema-Booking-with-Chatbot/actions/runs?head_sha=$(git rev-parse main)"` and poll until both runs are `completed` / `success`.

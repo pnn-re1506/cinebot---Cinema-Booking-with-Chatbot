@@ -209,9 +209,9 @@ Planned
 ### 8.1 Discovery
 
 **Home (`/`)**
-- **Hero** (prototype `BrowseView`): backdrop, tag, age badge, duration, title, director, genres, synopsis (2 lines), "Book tickets" and "Watch trailer" (opens a dialog) buttons, and 3 small posters at the bottom right.
+- **Hero carousel** (prototype `BrowseView`, D-043): one now-showing movie at a time – backdrop, tag, age badge, duration, title, director, genres, synopsis (2 lines), "Book tickets" and "Watch trailer" (opens a dialog) buttons. Previous/next arrow buttons and position dots switch the movie; no autoplay (respects `prefers-reduced-motion`); arrows and dots are labelled and keyboard reachable (Left/Right keys when focused).
 - **Tabs** "Now showing / Coming soon" (`?tab=coming-soon`), plus genre chips (from the prototype).
-- **Grid** of `MovieCard`.
+- **Poster row carousel** of `MovieCard` (D-043): a horizontal row with previous/next arrow buttons that scroll by a page of cards (built on `components/ui/carousel.tsx` / embla, already installed); touch swipe on mobile; arrows disabled at the ends.
   - Desktop hover: an overlay slides up with genres, duration, country, audio/subtitle language and the CTA.
   - Coming-soon cards show a "Release: 28/11" badge instead of the booking CTA.
 - States: skeleton grid, empty tab ("No movies in this category").

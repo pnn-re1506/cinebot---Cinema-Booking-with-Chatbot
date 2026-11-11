@@ -41,3 +41,4 @@ cd frontend; pnpm lint; pnpm typecheck; pnpm test --run; pnpm build
 | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) | API contract |
 | [`docs/AGENT-EXECUTION-PLAN.md`](docs/AGENT-EXECUTION-PLAN.md) | Parallel build plan |
 | [`docs/PROGRESS.md`](docs/PROGRESS.md) | Status, decisions, open questions |
+| [`docs/WAVE-SUMMARY.md`](docs/WAVE-SUMMARY.md) | What each build wave delivered (catch-up report) |

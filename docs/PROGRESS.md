@@ -219,7 +219,7 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | D-031 | 2026-11-11 | Rate limits (operational, `cinebot.rate-limits.*`): login 10/min per IP, register 5/min per IP, booking lookup 5/min per IP (`BR-21`), hold creation 20/min per owner | Proposed by integrator; owner may change |
 | D-032 | 2026-11-11 | Spring Boot 3.5.x (not 4.x) for library compatibility (springdoc, ShedLock, Bucket4j); pnpm 12.4.2, Node 22 | Accepted (W0-2, W0-3) |
 | D-034 | 2026-11-11 | Cinema seed: **CineBot Lumière**, `123 Đường Demo, Quận 1, TP.HCM`, hotline `028 0000 0000`, opening hours `08:30 – 24:00` (clearly fictional demo values) | Confirmed by owner |
-| D-035 | 2026-11-11 | Seed movies: 10 real films (6 now showing, 4 coming soon), drafted by the integrator with verified official YouTube trailers, approved by the owner before B2 runs. Posters/backdrops are TMDB image URLs with TMDB attribution in the footer (added by the integrator after F1 merges, since F1 owns `common`) | Confirmed by owner (list pending) |
+| D-035 | 2026-11-11 | Seed movies: 15 real films (10 now showing, 5 coming soon), drafted by the integrator with verified official YouTube trailers, approved by the owner before B2 runs. Posters/backdrops are TMDB image URLs with TMDB attribution in the footer (added by the integrator after F1 merges, since F1 owns `common`) | Confirmed by owner (list pending) |
 | D-036 | 2026-11-11 | Port amendment before Wave 1: `CatalogQueryService.findMovieBySlug` and `findMovieDisplay` (`MovieDisplayInfo` for `MovieRef`); fallback tests split per port; `templates.json` moved from B3 to B2 | Integrator |
 | D-037 | 2026-11-11 | The BR-26 walk-in sale is one `CONFIRMED` booking (channel `ADMIN`) that may exceed the 8-unit cap of BR-05, and is the only writer of `sold_seats` besides `confirmPaid` (ER-10) | Integrator (needed by BR-26) |
 | D-038 | 2026-11-11 | Refresh rotation: the successor token is HMAC-SHA256(parent, JWT secret) so the 10-second grace retry can re-send the same cookie without storing raw tokens; only hashes are stored. Post-grace reuse returns `TOKEN_REUSED` | Accepted at review (B4) |
@@ -227,6 +227,7 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | D-040 | 2026-11-11 | Ticket prices come from the pricing policy in force at the **showtime start** (`PricingService.quote(startsAt)`); BR-04 still snapshots that price into the booking at hold time | Confirmed by owner |
 | D-041 | 2026-11-11 | A qualifying member purchase after `vipUntil` but before the 01:00 evaluation **renews from the old `vipUntil`** (same result as the job; `vipSince` unchanged; event `VIP_RENEWED`). B1's `MembershipPolicy.confirm` currently grants a new period from the purchase – **B8 must change it** | Confirmed by owner |
 | D-042 | 2026-11-11 | Future showtimes of a movie that becomes `ENDED` are **hidden** from customer endpoints (like coming-soon: empty days; `getShowtime` → `NOT_BOOKABLE`/hidden per contract). B3 currently returns them as `SALES_CLOSED` – **follow-up fix in schedule** before G1 | Confirmed by owner |
+| D-043 | 2026-11-11 | Home page: hero carousel (one now-showing movie at a time, arrows + dots, no autoplay) and a horizontal poster-row carousel with arrows instead of the grid (`DESIGN.md` §8.1). Implemented by a small follow-up task **F2b** (owns `pages/HomePage.tsx`, `features/movies/**`) in parallel with B2 | Confirmed by owner |
 | D-033 | 2026-11-11 | Schema details beyond §5.2: CHECKs on booking code length 8, `tickets.admits` in (1, 2), email types, discount day Mon–Fri, locales `vi`/`en`; `booking_snacks` PK `(booking_id, snack_id)`; FK lookup indexes | Accepted at G0 |
 
 ## 5. Open Questions
@@ -235,7 +236,7 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | --- | --- | --- |
 | ~~Q1~~ | ~~Confirm the assumed values D-006, D-008, D-010, D-015, D-019~~ — resolved 2026-11-11, all confirmed | — |
 | Q2 | Is VNPay sandbox registration done? (Needs a merchant sandbox account: TMN code + hash secret.) | Phase 4 / Wave 3 |
-| Q3 | Approve the drafted list of 10 seed movies (D-035) | Wave 1 (B2) |
+| Q3 | Approve the drafted list of 15 seed movies (D-035) | Wave 1 (B2) |
 | Q4 | Kiosk: what does "STT" mean (print sequence, ticket index in a booking, or queue number)? Should couple-seat tickets print as 1 or 2 tickets? | Phase 9 |
 | Q5 | Kiosk verification: last 4 digits of phone (assumed) or OTP? | Phase 9 |
 | Q6 | Chatbot LLM provider and monthly budget | Phase 8 |
