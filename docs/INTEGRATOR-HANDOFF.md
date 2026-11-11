@@ -22,7 +22,7 @@ Last updated: 2026-11-11 (after gate G0).
 | Frontend | Skeleton: TypeScript, all routes as placeholders, API client + `authBridge`, i18n, MSW, tokens; 31 tests |
 | CI | `.github/workflows/backend.yml`, `frontend.yml` – both green on GitHub |
 
-**Wave 1:** B1, B3, B4, F1, F2, F3 merged into local `main` (commit `60d0557` + docs), not pushed yet; G1 still needs B2, a Bugbot review, push and CI. Owner questions Q10–Q13 are open in `PROGRESS.md`. **B2 waits** for the owner to approve the 10 seed movies the integrator drafts (D-035: 6 now showing + 4 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
+**Wave 1:** B1, B3, B4, F1, F2, F3 merged into local `main` (commit `60d0557` + docs), not pushed yet; G1 still needs B2, a Bugbot review, push and CI. Q10–Q12 are resolved (D-040…D-042); Q13 (empty-selection error code) is for B5b. **Follow-ups before G1:** implement D-042 in the schedule module (hide future showtimes of `ENDED` movies; small integrator fix or a focused fix task owning `BE/schedule/**`). **For B8:** change `MembershipPolicy.confirm` per D-041. **B2 waits** for the owner to approve the 10 seed movies the integrator drafts (D-035: 6 now showing + 4 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
 
 **D-031** rate-limit values were proposed by the integrator; the owner may change them.
 

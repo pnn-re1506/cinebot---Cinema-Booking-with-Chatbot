@@ -458,7 +458,7 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 
 #### B8 Membership
 - **Depends on:** G2.
-- **Owns:** `BE/membership/**` (except `domain`, which is B1's, unless a bug fix is reported), `BE/user/api/MyBookingsController.java`.
+- **Owns:** `BE/membership/**` (including `domain`: B1 is merged, and D-041 requires changing `MembershipPolicy.confirm` so a purchase in the VIP gap renews from the old `vipUntil`), `BE/user/api/MyBookingsController.java`.
 - **Deliverables:**
   - **`MembershipService`:** `earn` on confirm, `reverse` on refund, `evaluateVip`, `snackDiscountFor`.
   - **`VipEvaluationJob`.**

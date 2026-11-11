@@ -224,6 +224,9 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | D-037 | 2026-11-11 | The BR-26 walk-in sale is one `CONFIRMED` booking (channel `ADMIN`) that may exceed the 8-unit cap of BR-05, and is the only writer of `sold_seats` besides `confirmPaid` (ER-10) | Integrator (needed by BR-26) |
 | D-038 | 2026-11-11 | Refresh rotation: the successor token is HMAC-SHA256(parent, JWT secret) so the 10-second grace retry can re-send the same cookie without storing raw tokens; only hashes are stored. Post-grace reuse returns `TOKEN_REUSED` | Accepted at review (B4) |
 | D-039 | 2026-11-11 | Registration requires a phone number (the contract's `RegisterRequest` requires it) | Contract |
+| D-040 | 2026-11-11 | Ticket prices come from the pricing policy in force at the **showtime start** (`PricingService.quote(startsAt)`); BR-04 still snapshots that price into the booking at hold time | Confirmed by owner |
+| D-041 | 2026-11-11 | A qualifying member purchase after `vipUntil` but before the 01:00 evaluation **renews from the old `vipUntil`** (same result as the job; `vipSince` unchanged; event `VIP_RENEWED`). B1's `MembershipPolicy.confirm` currently grants a new period from the purchase – **B8 must change it** | Confirmed by owner |
+| D-042 | 2026-11-11 | Future showtimes of a movie that becomes `ENDED` are **hidden** from customer endpoints (like coming-soon: empty days; `getShowtime` → `NOT_BOOKABLE`/hidden per contract). B3 currently returns them as `SALES_CLOSED` – **follow-up fix in schedule** before G1 | Confirmed by owner |
 | D-033 | 2026-11-11 | Schema details beyond §5.2: CHECKs on booking code length 8, `tickets.admits` in (1, 2), email types, discount day Mon–Fri, locales `vi`/`en`; `booking_snacks` PK `(booking_id, snack_id)`; FK lookup indexes | Accepted at G0 |
 
 ## 5. Open Questions
@@ -239,9 +242,9 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | Q7 | Hosting choice (sleep vs paid always-on), Redis provider (Upstash or host add-on) and domain name | Phase 7 / Wave 5 |
 | Q8 | Delete or archive the earlier drafts `PRD-CinemaBooking.md` and `frontend_review.md`? | Any time |
 | ~~Q9~~ | ~~Cinema name, address and hotline~~ — resolved by D-034 | — |
-| Q10 | Which pricing policy applies to a booking: the one in force at the **showtime start** (current implementation) or at **hold creation**? | Wave 2 (B5b) |
-| Q11 | A member buys after `vipUntil` but before the 01:00 evaluation and still meets the threshold: does the new VIP period start at the purchase, or extend from the old `vipUntil`? | Wave 3 (B8) |
-| Q12 | Should future showtimes of an `ENDED` movie be hidden (like coming-soon) or shown as `SALES_CLOSED` (current)? | Wave 2 |
+| ~~Q10~~ | ~~Pricing policy instant~~ — resolved by D-040 | — |
+| ~~Q11~~ | ~~Purchase in the VIP gap~~ — resolved by D-041 | — |
+| ~~Q12~~ | ~~Future showtimes of an `ENDED` movie~~ — resolved by D-042 | — |
 | Q13 | API error code for a booking request with no seats (`VALIDATION_FAILED` proposed) | Wave 2 (B5b) |
 
 ## 6. Risks
