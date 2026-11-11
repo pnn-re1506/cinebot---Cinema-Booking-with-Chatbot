@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Last updated | 2026-11-11 |
-| Current phase | **Wave 1 running** (B1, B3, B4, F1, F2, F3); B2 waits for the movie list |
+| Current phase | **Wave 1: 6/7 merged locally** (B1, B3, B4, F1, F2, F3); B2 waits for the movie list; G1 after B2 |
 | Overall v1 progress | Documentation done; backend and frontend skeletons merged; features 0% |
 
 How to use this file (`ER-23`):
@@ -48,7 +48,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⏸ deferred
 | Gate | Status | Notes |
 | --- | --- | --- |
 | G0 – contract frozen, skeletons green | ✅ 2026-11-11 | Both branches merged; `mvnw verify` (20 tests) and the frontend checks (31 tests) pass locally and in GitHub Actions |
-| G1 – domain, catalogue, auth | ⬜ | |
+| G1 – domain, catalogue, auth | 🟨 | 6/7 tasks merged; backend 564 tests, frontend 139 tests green locally. Remaining: B2, Bugbot review, push + CI |
 | G2 – booking core + security review | ⬜ | |
 | G3 – payment, tickets, membership + security review | ⬜ | |
 | G4 – admin and demo | ⬜ | |
@@ -92,25 +92,25 @@ Repo
 
 *Done when:* `docker compose up`, the backend and `pnpm dev` all run locally; CI is green; contract tagged `contract-v1.0.0`.
 
-### Phase 1 – Catalogue and schedule ⬜
+### Phase 1 – Catalogue and schedule 🟨 (B2 pending)
 
-- [ ] B1: `OrphanSeatRule`, `PriceCalculator`, `MembershipPolicy` passing the shared fixtures
+- [x] B1: `OrphanSeatRule`, `PriceCalculator`, `MembershipPolicy` passing the shared fixtures
 - [ ] B2: seed loader: cinema, 5 rooms with layouts (`ARCHITECTURE.md` §5.5), genres, ~6 now-showing + ~6 coming-soon movies (VI/EN), snacks, pricing
 - [ ] B2: catalogue APIs: movies list/detail, cinema, snacks (Redis cache)
-- [ ] B3: showtimes by date, showtime detail; `RollingShowtimeJob` + startup run + lazy guard; simulated occupancy into `sold_seats` (`BR-25`, `BR-26`)
-- [ ] B3: room overlap exclusion constraint + test (`BR-22`)
-- [ ] F1: `orphanRule.ts` with the shared fixture, money/date formatters, error mapping, booking store
-- [ ] F2: Home (hero, tabs, genre chips, `MovieCard` with hover info), Movie detail (info, synopsis, trailer, `DateStrip`, `ShowtimeList`), Cinema page; `AgeBadge`, skeleton, empty and error states
+- [x] B3: showtimes by date, showtime detail; `RollingShowtimeJob` + startup run + lazy guard; simulated occupancy into `sold_seats` (`BR-25`, `BR-26`)
+- [x] B3: room overlap exclusion constraint + test (`BR-22`)
+- [x] F1: `orphanRule.ts` with the shared fixture, money/date formatters, error mapping, booking store
+- [x] F2: Home (hero, tabs, genre chips, `MovieCard` with hover info), Movie detail (info, synopsis, trailer, `DateStrip`, `ShowtimeList`), Cinema page; `AgeBadge`, skeleton, empty and error states
 
 *Done when:* moving the clock forward still gives 7 days of showtimes; coming-soon movies cannot be booked; VI/EN switches movie content.
 
-### Phase 2 – Authentication ⬜
+### Phase 2 – Authentication 🟨
 
-- [ ] B4: register, login, refresh rotation with reuse detection and grace window, logout (`ARCHITECTURE.md` §7)
-- [ ] B4: `/api/me` GET/PUT; rate limit on login; demo users
+- [x] B4: register, login, refresh rotation with reuse detection and grace window, logout (`ARCHITECTURE.md` §7)
+- [x] B4: `/api/me` GET/PUT; rate limit on login; demo users
 - [ ] Same-site cookie setup documented for deployment
-- [ ] F3: auth modal wired to the API, silent refresh on load, single-flight refresh, account menu, protected `/account` and `/admin`
-- [ ] Tests: reuse detection revokes the family; expired access token refreshes transparently
+- [x] F3: auth modal wired to the API, silent refresh on load, single-flight refresh, account menu, protected `/account` and `/admin`
+- [x] Tests: reuse detection revokes the family; expired access token refreshes transparently
 
 ### Phase 3 – Seat selection and holds (Redis) ⬜
 
@@ -221,6 +221,9 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | D-034 | 2026-11-11 | Cinema seed: **CineBot Lumière**, `123 Đường Demo, Quận 1, TP.HCM`, hotline `028 0000 0000`, opening hours `08:30 – 24:00` (clearly fictional demo values) | Confirmed by owner |
 | D-035 | 2026-11-11 | Seed movies: 10 real films (6 now showing, 4 coming soon), drafted by the integrator with verified official YouTube trailers, approved by the owner before B2 runs. Posters/backdrops are TMDB image URLs with TMDB attribution in the footer (added by the integrator after F1 merges, since F1 owns `common`) | Confirmed by owner (list pending) |
 | D-036 | 2026-11-11 | Port amendment before Wave 1: `CatalogQueryService.findMovieBySlug` and `findMovieDisplay` (`MovieDisplayInfo` for `MovieRef`); fallback tests split per port; `templates.json` moved from B3 to B2 | Integrator |
+| D-037 | 2026-11-11 | The BR-26 walk-in sale is one `CONFIRMED` booking (channel `ADMIN`) that may exceed the 8-unit cap of BR-05, and is the only writer of `sold_seats` besides `confirmPaid` (ER-10) | Integrator (needed by BR-26) |
+| D-038 | 2026-11-11 | Refresh rotation: the successor token is HMAC-SHA256(parent, JWT secret) so the 10-second grace retry can re-send the same cookie without storing raw tokens; only hashes are stored. Post-grace reuse returns `TOKEN_REUSED` | Accepted at review (B4) |
+| D-039 | 2026-11-11 | Registration requires a phone number (the contract's `RegisterRequest` requires it) | Contract |
 | D-033 | 2026-11-11 | Schema details beyond §5.2: CHECKs on booking code length 8, `tickets.admits` in (1, 2), email types, discount day Mon–Fri, locales `vi`/`en`; `booking_snacks` PK `(booking_id, snack_id)`; FK lookup indexes | Accepted at G0 |
 
 ## 5. Open Questions
@@ -236,6 +239,10 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | Q7 | Hosting choice (sleep vs paid always-on), Redis provider (Upstash or host add-on) and domain name | Phase 7 / Wave 5 |
 | Q8 | Delete or archive the earlier drafts `PRD-CinemaBooking.md` and `frontend_review.md`? | Any time |
 | ~~Q9~~ | ~~Cinema name, address and hotline~~ — resolved by D-034 | — |
+| Q10 | Which pricing policy applies to a booking: the one in force at the **showtime start** (current implementation) or at **hold creation**? | Wave 2 (B5b) |
+| Q11 | A member buys after `vipUntil` but before the 01:00 evaluation and still meets the threshold: does the new VIP period start at the purchase, or extend from the old `vipUntil`? | Wave 3 (B8) |
+| Q12 | Should future showtimes of an `ENDED` movie be hidden (like coming-soon) or shown as `SALES_CLOSED` (current)? | Wave 2 |
+| Q13 | API error code for a booking request with no seats (`VALIDATION_FAILED` proposed) | Wave 2 (B5b) |
 
 ## 6. Risks
 
@@ -254,6 +261,7 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 
 | Date | Change |
 | --- | --- |
+| 2026-11-11 | **Wave 1 (6/7) merged.** B1 (domain rules, `PricingService`, 75/75 fixture cases), B3 (rolling schedule, walk-in occupancy, showtime APIs), B4 (auth, rotation, `/api/me`, demo users), F1 (booking domain, money, errors, countdown, store), F2 (home, movie detail, cinema page), F3 (auth modal, store, guards). The runner put all six agents in the main checkout; the integrator sorted the work into per-task commits by ownership. Integrator fixes: localised dialog close label and overlay ref, removed F2's test-only `QueryGate`, allowed CORS preflight through the auth guard. D-037…D-039, Q10…Q13. |
 | 2026-11-11 | **Wave 1 prepared.** Owner chose the cinema values (D-034) and the seed-movie approach (D-035). Integrator amended `CatalogQueryService` (D-036), split the fallback tests per port, moved `templates.json` to B2. Launched B1, B3, B4, F1, F2, F3; B2 waits for the movie list. |
 | 2026-11-11 | **W0-2 and W0-3 merged.** Backend skeleton (Spring Boot 3.5.16, V1 schema, ports with fallbacks, security, Redis infrastructure, 20 tests) and frontend skeleton (TypeScript, routes, API client, i18n, MSW, tokens and fonts, 31 tests). Added root `README.md`. Doc updates: `AGENT-EXECUTION-PLAN.md` §1.2 (pnpm 12, Node 22), W0-2 card, §8 record fields and fallback values; `ARCHITECTURE.md` §6.2 (rate-limit and ShedLock keys), §12 (profiles). D-031…D-033, Q9. |
 | 2026-11-11 | **W0-1 done.** Added `docs/api/openapi.yaml` (v1.0.0), `docs/api/README.md`, `redocly.yaml`, and the three shared fixture files. Clarified `BR-17`, `BR-18`, `BR-19a`, `BR-20`; added error codes to `ARCHITECTURE.md` §9.2 (D-027…D-030). |

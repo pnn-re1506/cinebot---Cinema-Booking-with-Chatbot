@@ -255,7 +255,7 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
   - Public `GET /api/movies`, `/api/movies/{slug}`, `/api/cinema`, `/api/snacks`, with translations by locale.
   - Redis cache for the catalogue.
   - An idempotent seed loader (profiles `local` and `demo`).
-  - Seed values from D-034 (cinema) and D-035 (movies approved by the owner); `templates.json` for the rolling schedule.
+  - Seed values from D-034 (cinema) and D-035 (movies approved by the owner); `templates.json` for the rolling schedule in B3's format: JSON array of `{ "movieSlug", "room": "Room 1", "startTime": "HH:mm", "daysOfWeek": ["MON",…,"SUN"] }`; room names must be unique and active; the catalogue seed must run before B3's template loader (`Ordered.LOWEST_PRECEDENCE`).
   - Migration in V10–V19 adding `cinemas.opening_hours` and `cinemas.map_url`, required by the contract's `Cinema` schema.
 - **Tests:**
   - layout counts for each room;
@@ -348,7 +348,7 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 - **Deliverables:**
   - **Lua scripts:** `load_sold`, `snapshot`, `commit_hold`, `release_hold`, `extend_hold`, `claim_for_sale`, `mark_sold`.
   - **`RedisSeatInventory`**, which implements `SeatInventory`.
-  - **`SeatHoldCoordinator`:** snapshot → validate with `SelectionValidator` (orphan rule) → commit, retrying up to 3 times on `VERSION_CHANGED`.
+  - **`SeatHoldCoordinator`:** snapshot → validate with B1's `OrphanSeatRule.evaluate` and `SeatSelection.validate` (`booking.domain.rule`) → commit, retrying up to 3 times on `VERSION_CHANGED`.
   - **Sold-mirror loading** and the **reconcile job** (every minute, ShedLock).
   - **Pub/sub events.**
   - **Health indicator.**

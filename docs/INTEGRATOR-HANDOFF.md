@@ -22,7 +22,7 @@ Last updated: 2026-11-11 (after gate G0).
 | Frontend | Skeleton: TypeScript, all routes as placeholders, API client + `authBridge`, i18n, MSW, tokens; 31 tests |
 | CI | `.github/workflows/backend.yml`, `frontend.yml` – both green on GitHub |
 
-**Wave 1:** B1, B3, B4, F1, F2, F3 launched 2026-11-11 (see `PROGRESS.md` changelog). **B2 waits** for the owner to approve the 10 seed movies the integrator drafts (D-035: 6 now showing + 4 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
+**Wave 1:** B1, B3, B4, F1, F2, F3 merged into local `main` (commit `60d0557` + docs), not pushed yet; G1 still needs B2, a Bugbot review, push and CI. Owner questions Q10–Q13 are open in `PROGRESS.md`. **B2 waits** for the owner to approve the 10 seed movies the integrator drafts (D-035: 6 now showing + 4 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
 
 **D-031** rate-limit values were proposed by the integrator; the owner may change them.
 
@@ -59,6 +59,8 @@ Last updated: 2026-11-11 (after gate G0).
 10. **Report** to the owner in Vietnamese (outcome first), then ask for the next decision.
 
 ## 5. Pitfalls already met
+
+- **`best-of-n-runner` does not always create a worktree.** In Wave 1 all six agents worked in the main checkout, switching branches and stashing each other's files. From Wave 2: create one worktree per task yourself before launching (`git worktree add ..\cinebot-<id> -b agent/<id>-<slug> main`) and put that absolute path in the prompt ("work only in <path>"). Never touch the main checkout while agents run.
 
 - The Shell auto-review sometimes blocks `git merge`, `git commit`, `git push`, history rewrites or ref deletions. If the action is approved by the owner, retry the identical command with `request_smart_mode_approval: true` and the exact block reason.
 - Calling `sh` directly on Windows lacks Git's PATH (`sed: command not found`); test hooks with `git hook run commit-msg -- <file>`.
