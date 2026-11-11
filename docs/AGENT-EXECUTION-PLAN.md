@@ -298,7 +298,7 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 - **Depends on:** G0.
 - **Owns:**
   - `FE/features/booking/domain/**` (`orphanRule.ts`, `selection.ts`) and `FE/features/booking/store.ts`;
-  - `FE/lib/money.ts`, `FE/lib/dates.ts`, `FE/lib/errors.ts`, `FE/hooks/useCountdown.ts`;
+  - `FE/lib/money.ts`, `FE/lib/errors.ts`, `FE/hooks/useCountdown.ts` (`FE/lib/dates.ts` belongs to F2, which needs it in the same wave);
   - `common` and `errors` namespaces.
 - **Tests:**
   - the shared orphan and pricing fixtures (display totals);
@@ -308,7 +308,7 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 #### F2 Frontend catalogue
 - **Depends on:** G0.
 - **Owns:**
-  - `FE/features/movies/**`, `FE/features/showtimes/**`;
+  - `FE/features/movies/**`, `FE/features/showtimes/**`, `FE/lib/dates.ts`;
   - the Home, MovieDetail and Cinema pages;
   - `catalog` namespace and handlers.
 - **Deliverables:** `DESIGN.md` §8.1, §7.2:
