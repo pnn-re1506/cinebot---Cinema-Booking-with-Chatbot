@@ -11,6 +11,7 @@ How to use this file (`ER-23`):
 - Add every decision to the **Decision log**, and every unresolved question to **Open questions**.
 - Update *Last updated*, *Current phase* and the **Changelog** at the end of each working session or wave gate.
 - Work is executed as parallel agent tasks (`AGENT-EXECUTION-PLAN.md`). Task IDs (W0-1, B5a, F4…) are shown next to each checklist item.
+- A new integrator session starts with `INTEGRATOR-HANDOFF.md` (owner preferences, current state, per-wave routine).
 
 ---
 
