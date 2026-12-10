@@ -33,4 +33,16 @@ describe("Footer", () => {
 
     expect(screen.getByText(/not endorsed or certified by TMDB/)).toBeInTheDocument();
   });
+
+  it("exposes cinema detail links by their visible text", () => {
+    renderFooter();
+
+    const links = screen.getAllByRole("link", { name: "Xem thông tin rạp" });
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveAttribute("href", "/cinema");
+    }
+    expect(screen.queryByRole("link", { name: "Địa chỉ" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Hotline" })).not.toBeInTheDocument();
+  });
 });

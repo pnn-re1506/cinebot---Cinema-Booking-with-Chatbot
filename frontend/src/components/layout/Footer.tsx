@@ -16,7 +16,6 @@ export function Footer() {
           <p>
             <Link
               to="/cinema"
-              aria-label={t("footer.addressLabel")}
               className={`text-foreground text-sm hover:text-primary ${focusRing}`}
             >
               {t("footer.cinemaDetails")}
@@ -26,7 +25,6 @@ export function Footer() {
           <p>
             <Link
               to="/cinema"
-              aria-label={t("footer.hotlineLabel")}
               className={`text-foreground text-sm hover:text-primary ${focusRing}`}
             >
               {t("footer.cinemaDetails")}
