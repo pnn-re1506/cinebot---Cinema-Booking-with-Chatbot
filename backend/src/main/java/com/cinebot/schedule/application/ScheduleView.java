@@ -75,7 +75,7 @@ public class ScheduleView {
         if (resolvedFrom.isBefore(today) || resolvedFrom.isAfter(last)) {
             throw new ApiException(ErrorCode.VALIDATION_FAILED, null);
         }
-        if (movie.status() == MovieStatus.COMING_SOON) {
+        if (movie.status() == MovieStatus.COMING_SOON || movie.status() == MovieStatus.ENDED) {
             return new MovieShowtimesResponse(movie.slug(), resolvedFrom, emptyDays(resolvedFrom, days));
         }
         List<ShowtimeEntity> found = listed(movie.id(), resolvedFrom, days);
@@ -116,6 +116,9 @@ public class ScheduleView {
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, null));
         MovieSchedulingInfo scheduling = catalog.findMovie(showtime.getMovieId())
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, null));
+        if (scheduling.status() == MovieStatus.ENDED && showtime.getStartsAt().isAfter(cinemaTime.now())) {
+            throw new ApiException(ErrorCode.NOT_FOUND, null);
+        }
         MovieDisplayInfo display = catalog.findMovieDisplay(showtime.getMovieId(), localeOrVietnamese(locale))
                 .orElseThrow(() -> new ApiException(ErrorCode.NOT_FOUND, null));
         RoomLayout layout = rooms.getLayout(showtime.getRoomId());

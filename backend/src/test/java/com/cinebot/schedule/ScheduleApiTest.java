@@ -174,27 +174,91 @@ class ScheduleApiTest extends ScheduleIntegrationTest {
     }
 
     @Test
-    void comingSoonDaysAreEmptyAndEndedSalesAreClosed() throws Exception {
+    void comingSoonDaysAreEmptyAndDetailStaysClosed() throws Exception {
         Film soon = film(MovieStatus.COMING_SOON, 4, 0);
-        showtime(soon, cinemaTime.now().plus(Duration.ofDays(1)));
+        long soonId = showtime(soon, cinemaTime.now().plus(Duration.ofDays(1)));
+        LocalDate today = cinemaTime.today();
         String soonBody = mockMvc.perform(get("/api/movies/{slug}/showtimes", soon.slug()))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
         JsonNode soonJson = objectMapper.readTree(soonBody);
         assertThat(soonJson.get("days")).hasSize(7);
-        assertThat(soonJson.get("from").asText()).isEqualTo(cinemaTime.today().toString());
+        assertThat(soonJson.get("from").asText()).isEqualTo(today.toString());
         for (JsonNode day : soonJson.get("days")) {
             assertThat(day.get("showtimes")).isEmpty();
         }
+        assertThat(detail(soonId, "vi").get("salesOpen").asBoolean()).isFalse();
+    }
 
+    @Test
+    void endedMovieDaysAreEmptyLikeComingSoon() throws Exception {
         Film ended = film(MovieStatus.ENDED, 4, 0);
-        long endedId = showtime(ended, cinemaTime.now().plus(Duration.ofHours(5)));
-        String endedBody = mockMvc.perform(get("/api/movies/{slug}/showtimes", ended.slug()))
+        Instant now = cinemaTime.now();
+        LocalDate today = cinemaTime.today();
+        long futureId = showtime(ended, now.plus(Duration.ofHours(5)));
+        long startedId = showtime(ended, now.minus(Duration.ofHours(1)));
+
+        String body = mockMvc.perform(get("/api/movies/{slug}/showtimes", ended.slug()))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        JsonNode endedSlot = findSlot(objectMapper.readTree(endedBody).get("days"), endedId);
-        assertThat(endedSlot.get("availability").asText()).isEqualTo("SALES_CLOSED");
-        assertThat(detail(endedId, "vi").get("salesOpen").asBoolean()).isFalse();
+        JsonNode json = objectMapper.readTree(body);
+        assertThat(names(json)).containsExactlyInAnyOrder("movieSlug", "from", "days");
+        assertThat(json.get("movieSlug").asText()).isEqualTo(ended.slug());
+        assertThat(json.get("from").asText()).isEqualTo(today.toString());
+        assertThat(json.get("days")).hasSize(7);
+        for (int i = 0; i < json.get("days").size(); i++) {
+            JsonNode day = json.get("days").get(i);
+            assertThat(names(day)).containsExactlyInAnyOrder("date", "showtimes");
+            assertThat(day.get("date").asText()).isEqualTo(today.plusDays(i).toString());
+            assertThat(day.get("showtimes")).isEmpty();
+        }
+        assertThat(contains(json.get("days"), futureId)).isFalse();
+        assertThat(contains(json.get("days"), startedId)).isFalse();
+
+        LocalDate from = today.plusDays(1);
+        String rangedBody = mockMvc.perform(get("/api/movies/{slug}/showtimes", ended.slug())
+                        .param("from", from.toString())
+                        .param("days", "2"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        JsonNode ranged = objectMapper.readTree(rangedBody);
+        assertThat(ranged.get("from").asText()).isEqualTo(from.toString());
+        assertThat(ranged.get("days")).hasSize(2);
+        assertThat(ranged.get("days").get(0).get("date").asText()).isEqualTo(from.toString());
+        assertThat(ranged.get("days").get(1).get("date").asText()).isEqualTo(from.plusDays(1).toString());
+        assertThat(ranged.get("days").get(0).get("showtimes")).isEmpty();
+        assertThat(ranged.get("days").get(1).get("showtimes")).isEmpty();
+
+        mockMvc.perform(get("/api/movies/{slug}/showtimes", ended.slug()).param("from", today.minusDays(1).toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mockMvc.perform(get("/api/movies/{slug}/showtimes", ended.slug()).param("from", today.plusDays(7).toString()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mockMvc.perform(get("/api/movies/{slug}/showtimes", ended.slug()).param("days", "8"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mockMvc.perform(get("/api/movies/{slug}/showtimes", ended.slug()).param("days", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void endedFutureShowtimeIsNotFoundAndStartedShowtimeStaysClosed() throws Exception {
+        Film ended = film(MovieStatus.ENDED, 4, 0);
+        Instant now = cinemaTime.now();
+        long futureId = showtime(ended, now.plus(Duration.ofHours(5)));
+        long startedId = showtime(ended, now.minus(Duration.ofHours(1)));
+
+        mockMvc.perform(get("/api/showtimes/{showtimeId}", futureId).header("Accept-Language", "vi"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+        JsonNode started = detail(startedId, "vi");
+        assertThat(started.get("id").asLong()).isEqualTo(startedId);
+        assertThat(started.get("status").asText()).isEqualTo("SCHEDULED");
+        assertThat(started.get("salesOpen").asBoolean()).isFalse();
     }
 
     @Test
