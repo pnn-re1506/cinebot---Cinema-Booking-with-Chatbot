@@ -67,6 +67,7 @@ Last updated: 2026-12-10 (Wave 1 in progress; design change D-044…D-048 docume
 - **`best-of-n-runner` does not always create a worktree.** In Wave 1 all six agents worked in the main checkout, switching branches and stashing each other's files. From Wave 2: create one worktree per task yourself before launching (`git worktree add ..\cinebot-<id> -b agent/<id>-<slug> main`) and put that absolute path in the prompt ("work only in <path>"). Never touch the main checkout while agents run.
 
 - On OneDrive, `git worktree remove --force` often unregisters the worktree but leaves a folder behind ("Directory not empty"); delete the leftover folder separately.
+- The owner's machine runs a Windows PostgreSQL 16 service on port 5432, so a local run needs `$env:POSTGRES_PORT = "5433"` for `docker compose up -d` and `$env:DB_URL = "jdbc:postgresql://localhost:5433/cinebot"` for the backend (README). Testcontainers is not affected.
 - The shell's working directory persists between calls: always pass the main checkout as the working directory for merges, or a merge may run inside a worktree.
 - Stale `target/surefire-reports` inflate the backend test count; use `mvnw clean verify` for gate numbers.
 - The Shell auto-review sometimes blocks `git merge`, `git commit`, `git push`, history rewrites or ref deletions. If the action is approved by the owner, retry the identical command with `request_smart_mode_approval: true` and the exact block reason.
