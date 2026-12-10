@@ -15,7 +15,7 @@ Last updated: 2026-12-10 (after Wave 1, 6 of 7 tasks; design change D-044…D-04
 | Wave | Content | Status |
 | --- | --- | --- |
 | 0 | Foundation: contract, backend skeleton, frontend skeleton | ✅ Gate G0 passed, pushed, CI green |
-| 1 | Domain rules, catalogue, schedule, auth (7 tasks) | 🟨 6/7 merged and pushed (CI not yet run on this code); B2 (catalogue + seed) waits for the movie list |
+| 1 | Domain rules, catalogue, schedule, auth (7 tasks) | 🟨 6/7 merged and pushed, CI green; B2 (catalogue + seed) waits for the movie list |
 | 2–5 | Booking core, payment/tickets/membership, admin, release | ⬜ |
 
 ---

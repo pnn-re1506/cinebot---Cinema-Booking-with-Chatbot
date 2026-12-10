@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Last updated | 2026-12-10 |
-| Current phase | **Wave 1: 6/7 merged and pushed** (B1, B3, B4, F1, F2, F3); B2 waits for the movie list (Q3); G1 after B2, the D-042 fix, F2b and CI. Design change D-044…D-048 documented; code follow-ups in IX-1 (before Wave 2) |
+| Current phase | **Wave 1: 6/7 merged and pushed** (B1, B3, B4, F1, F2, F3); B2 waits for the movie list (Q3); G1 after B2, the D-042 fix and F2b (CI green). Design change D-044…D-048 documented; code follow-ups in IX-1 (before Wave 2) |
 | Overall v1 progress | Documentation done; backend and frontend skeletons merged; features 0% |
 
 How to use this file (`ER-23`):
@@ -48,7 +48,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⏸ deferred
 | Gate | Status | Notes |
 | --- | --- | --- |
 | G0 – contract frozen, skeletons green | ✅ 2026-11-11 | Both branches merged; `mvnw verify` (20 tests) and the frontend checks (31 tests) pass locally and in GitHub Actions |
-| G1 – domain, catalogue, auth | 🟨 | 6/7 tasks merged; backend 564 tests, frontend 139 tests green locally. Remaining: B2, D-042 fix, F2b, Bugbot review, CI on the Wave 1 code (pushed, but CI skipped the docs-only head commit) |
+| G1 – domain, catalogue, auth | 🟨 | 6/7 tasks merged; backend 564 tests, frontend 139 tests green locally. Wave 1 code pushed; GitHub Actions green on `ab3f752` (2026-12-10). Remaining: B2, D-042 fix, F2b, Bugbot review |
 | G2 – booking core + security review | ⬜ | |
 | G3 – payment, tickets, membership + security review | ⬜ | |
 | G4 – admin and demo | ⬜ | |

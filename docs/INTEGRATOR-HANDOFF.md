@@ -17,14 +17,14 @@ Last updated: 2026-12-10 (Wave 1 in progress; design change D-044…D-048 docume
 | Item | Value |
 | --- | --- |
 | Gate | **G0 passed** (2026-11-11). **G1 open:** Wave 1 is 6/7 merged (B2 missing) |
-| `main` | `3782493`, equal to `origin/main` (github.com/pnn-re1506/cinebot---Cinema-Booking-with-Chatbot); tag `contract-v1.0.0`. The 2026-12-10 design docs are uncommitted |
+| `main` | equal to `origin/main` (github.com/pnn-re1506/cinebot---Cinema-Booking-with-Chatbot), including the 2026-12-10 design docs (`ab3f752`); tag `contract-v1.0.0` (`contract-v1.1.0` is tagged by IX-1) |
 | Backend | Skeleton + B1 (domain rules, pricing), B3 (schedule), B4 (auth); 564 tests locally |
 | Frontend | Skeleton + F1 (booking domain), F2 (catalogue pages), F3 (auth); 139 tests locally |
-| CI | `.github/workflows/backend.yml`, `frontend.yml` run only when `backend/**`, `frontend/**` or `docs/api/**` change. The Wave 1 code was pushed together with a docs-only head commit, so **CI has not run on the Wave 1 code yet**; the next push touching those paths runs it (or trigger it manually) |
+| CI | `.github/workflows/backend.yml`, `frontend.yml` run only when their code paths or `docs/api/**` change (a docs-only push runs nothing). Both green on `ab3f752`, the first run that covers the Wave 1 code |
 
 **Abandoned design commit.** `88b4ec0` (2026-11-18, "switch seat map to SSE and self-host media on S3", its own D-044/D-045) was pushed, then `main` was reset to `3782493` on 2026-12-07 and the remote followed. It is no longer on any branch. The 2026-12-10 decisions D-044…D-049 are a new design and do **not** include its S3 media storage; ask the owner before reviving any part of it.
 
-**Wave 1:** B1, B3, B4, F1, F2, F3 merged into `main` and pushed; G1 still needs B2, the D-042 fix, F2b, a Bugbot review and CI green. Q10–Q12 are resolved (D-040…D-042); Q13 (empty-selection error code) is for B5b. **Follow-ups before G1:** implement D-042 in the schedule module (hide future showtimes of `ENDED` movies; small integrator fix or a focused fix task owning `BE/schedule/**`). **For B8:** change `MembershipPolicy.confirm` per D-041. **F2b** (home hero + poster-row carousels, D-043, owns `frontend/src/pages/HomePage.tsx` and `frontend/src/features/movies/**`) runs in parallel with B2. **B2 waits** for the owner to approve the 15 seed movies the integrator drafts (D-035: 10 now showing + 5 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
+**Wave 1:** B1, B3, B4, F1, F2, F3 merged into `main` and pushed; CI green. G1 still needs B2, the D-042 fix, F2b and a Bugbot review. Q10–Q12 are resolved (D-040…D-042); Q13 (empty-selection error code) is for B5b. **Follow-ups before G1:** implement D-042 in the schedule module (hide future showtimes of `ENDED` movies; small integrator fix or a focused fix task owning `BE/schedule/**`). **For B8:** change `MembershipPolicy.confirm` per D-041. **F2b** (home hero + poster-row carousels, D-043, owns `frontend/src/pages/HomePage.tsx` and `frontend/src/features/movies/**`) runs in parallel with B2. **B2 waits** for the owner to approve the 15 seed movies the integrator drafts (D-035: 10 now showing + 5 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
 
 **D-031** rate-limit values were proposed by the integrator; the owner may change them.
 
