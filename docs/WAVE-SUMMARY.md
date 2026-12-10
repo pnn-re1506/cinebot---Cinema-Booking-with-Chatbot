@@ -15,7 +15,7 @@ Last updated: 2026-12-10 (Wave 1 complete, gate G1 passed locally; design change
 | Wave | Content | Status |
 | --- | --- | --- |
 | 0 | Foundation: contract, backend skeleton, frontend skeleton | ✅ Gate G0 passed, pushed, CI green |
-| 1 | Domain rules, catalogue, schedule, auth (7 tasks + F2b + D-042 fix) | ✅ All merged; gate G1 green locally, push and CI pending |
+| 1 | Domain rules, catalogue, schedule, auth (7 tasks + F2b + D-042 fix) | ✅ Gate G1 passed, pushed, CI green |
 | 2–5 | Booking core, payment/tickets/membership, admin, release | ⬜ |
 
 ---
@@ -153,8 +153,8 @@ Seat selection, booking and payment are not built yet (Wave 2–3); the "Book" b
 
 ## After gate G1
 
-1. Push to GitHub and check CI (waits for the owner's go-ahead).
-2. **IX-1** (integrator, before Wave 2): contract v1.1.0 types, split the frontend into public and admin apps, remove the admin links from the public site, `/terms`, security and port changes for Wave 2.
+1. Pushed; GitHub Actions green on `5cfe155`.
+2. **IX-1** (plan approved, starts when the owner says so) (integrator, before Wave 2): contract v1.1.0 types, split the frontend into public and admin apps, remove the admin links from the public site, `/terms`, security and port changes for Wave 2.
 
 Carried to later waves: D-041 change in `MembershipPolicy` (B8, Wave 3); empty-selection error code (Q13, B5b, Wave 2); same-site cookie setup for deployment (I2).
 

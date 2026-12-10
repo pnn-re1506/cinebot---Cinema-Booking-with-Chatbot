@@ -16,11 +16,11 @@ Last updated: 2026-12-10 (Wave 1 in progress; design change D-044…D-048 docume
 
 | Item | Value |
 | --- | --- |
-| Gate | **G0 passed** (2026-11-11). **G1 green locally** (2026-12-10): all Wave 1 work merged, Bugbot review done; push and CI pending the owner's go-ahead |
-| `main` | ahead of `origin/main` (github.com/pnn-re1506/cinebot---Cinema-Booking-with-Chatbot) by the G1 commits until pushed; tag `contract-v1.0.0` (`contract-v1.1.0` is tagged by IX-1) |
+| Gate | **G0 passed** (2026-11-11). **G1 passed** (2026-12-10). Next: IX-1, plan approved by the owner, start only on the owner's go-ahead |
+| `main` | pushed to `origin/main` (github.com/pnn-re1506/cinebot---Cinema-Booking-with-Chatbot) at `5cfe155`; later docs-only commits may be local; tag `contract-v1.0.0` (`contract-v1.1.0` is tagged by IX-1) |
 | Backend | Skeleton + B1 (domain rules, pricing), B2 (catalogue, cinema, seed), B3 (schedule + D-042 fix), B4 (auth); 579 tests (`clean verify`) |
 | Frontend | Skeleton + F1 (booking domain), F2 + F2b (catalogue pages, carousels), F3 (auth), TMDB footer credit; 155 tests |
-| CI | `.github/workflows/backend.yml`, `frontend.yml` run only when their code paths or `docs/api/**` change (a docs-only push runs nothing). Last green run: `ab3f752` |
+| CI | `.github/workflows/backend.yml`, `frontend.yml` run only when their code paths or `docs/api/**` change (a docs-only push runs nothing). Last green run: `5cfe155` (G1) |
 
 **Abandoned design commit.** `88b4ec0` (2026-11-18, "switch seat map to SSE and self-host media on S3", its own D-044/D-045) was pushed, then `main` was reset to `3782493` on 2026-12-07 and the remote followed. It is no longer on any branch. The 2026-12-10 decisions D-044…D-049 are a new design and do **not** include its S3 media storage; ask the owner before reviving any part of it.
 

@@ -3,7 +3,7 @@
 | Item | Value |
 | --- | --- |
 | Last updated | 2026-12-10 |
-| Current phase | **Wave 1 complete** (B1, B2, B3, B4, F1, F2, F2b, F3 and the D-042 fix merged); gate G1 passed locally, push and CI pending. Next: IX-1 (integrator, before Wave 2) |
+| Current phase | **Wave 1 complete** (B1, B2, B3, B4, F1, F2, F2b, F3 and the D-042 fix merged); gate G1 passed (CI green on `5cfe155`). Next: IX-1 (integrator, before Wave 2), plan approved, starts on the owner's go-ahead |
 | Overall v1 progress | Phases 0–1 done; Phase 2 (auth) done except the deployment cookie doc; booking, payment, membership and admin not started |
 
 How to use this file (`ER-23`):
@@ -48,7 +48,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⏸ deferred
 | Gate | Status | Notes |
 | --- | --- | --- |
 | G0 – contract frozen, skeletons green | ✅ 2026-11-11 | Both branches merged; `mvnw verify` (20 tests) and the frontend checks (31 tests) pass locally and in GitHub Actions |
-| G1 – domain, catalogue, auth | 🟨 | All Wave 1 tasks merged; `mvnw clean verify` 579 tests and the frontend checks (155 tests) green locally on 2026-12-10. Bugbot review of the whole wave: 2 findings fixed (unknown genres no longer cached; showtimes request no longer sends the device date). Remaining: push and GitHub Actions green |
+| G1 – domain, catalogue, auth | ✅ 2026-12-10 | All Wave 1 tasks merged; `mvnw clean verify` 579 tests and the frontend checks (155 tests) green locally and in GitHub Actions on `5cfe155`. Bugbot review of the whole wave: 2 findings fixed (unknown genres no longer cached; showtimes request no longer sends the device date) |
 | G2 – booking core + security review | ⬜ | |
 | G3 – payment, tickets, membership + security review | ⬜ | |
 | G4 – admin and demo | ⬜ | |
