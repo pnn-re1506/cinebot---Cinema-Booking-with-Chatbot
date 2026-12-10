@@ -9,14 +9,14 @@ const ROLLING_DAYS = 7;
 
 export function useMovieShowtimes(slug: string, enabled: boolean) {
   const language = useCatalogLanguage();
-  const from = cinemaDateISO();
+  const today = cinemaDateISO();
   return useQuery({
-    queryKey: catalogKeys.showtimes(slug, from, ROLLING_DAYS, language),
+    queryKey: catalogKeys.showtimes(slug, today, ROLLING_DAYS, language),
     enabled: enabled && slug.length > 0,
     queryFn: async () => {
       const response = await api.get<Schemas["MovieShowtimes"]>(
         `/movies/${encodeURIComponent(slug)}/showtimes`,
-        { params: { from, days: ROLLING_DAYS } },
+        { params: { days: ROLLING_DAYS } },
       );
       return response.data;
     },

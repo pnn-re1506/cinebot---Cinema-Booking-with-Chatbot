@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { addCinemaDays, cinemaDateISO, formatDateStripLabel, formatFullDate } from "@/lib/dates";
 import { renderCatalog } from "@/features/movies/renderCatalog";
+import { server } from "@/mocks/server";
 
 const DUNE_VI = "Dune: Hành Tinh Cát – Phần Hai";
 
@@ -57,6 +58,29 @@ describe("MovieDetailPage", () => {
     expect(screen.queryByText("14:10")).not.toBeInTheDocument();
     expect(screen.getByText("15:20")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Hết vé/ })).not.toBeInTheDocument();
+  });
+
+  it("lets the server pick the first showtime day instead of trusting the device clock", async () => {
+    const showtimeUrls: URL[] = [];
+    const record = ({ request }: { request: Request }) => {
+      const url = new URL(request.url);
+      if (url.pathname.endsWith("/showtimes")) {
+        showtimeUrls.push(url);
+      }
+    };
+    server.events.on("request:start", record);
+    try {
+      renderCatalog("/movies/dune-part-two");
+      await screen.findByRole("group", { name: "Chọn ngày" });
+
+      expect(showtimeUrls.length).toBeGreaterThan(0);
+      for (const url of showtimeUrls) {
+        expect(url.searchParams.has("from")).toBe(false);
+        expect(url.searchParams.get("days")).toBe("7");
+      }
+    } finally {
+      server.events.removeListener("request:start", record);
+    }
   });
 
   it("shows the release date and no showtimes for a coming-soon movie", async () => {
