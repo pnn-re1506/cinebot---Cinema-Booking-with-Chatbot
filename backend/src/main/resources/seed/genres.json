@@ -1,0 +1,16 @@
+[
+  {"code": "animation", "names": {"vi": "Hoạt hình", "en": "Animation"}},
+  {"code": "family", "names": {"vi": "Gia đình", "en": "Family"}},
+  {"code": "adventure", "names": {"vi": "Phiêu lưu", "en": "Adventure"}},
+  {"code": "comedy", "names": {"vi": "Hài", "en": "Comedy"}},
+  {"code": "fantasy", "names": {"vi": "Giả tưởng", "en": "Fantasy"}},
+  {"code": "drama", "names": {"vi": "Chính kịch", "en": "Drama"}},
+  {"code": "sports", "names": {"vi": "Thể thao", "en": "Sports"}},
+  {"code": "romance", "names": {"vi": "Lãng mạn", "en": "Romance"}},
+  {"code": "sci-fi", "names": {"vi": "Khoa học viễn tưởng", "en": "Science fiction"}},
+  {"code": "action", "names": {"vi": "Hành động", "en": "Action"}},
+  {"code": "thriller", "names": {"vi": "Giật gân", "en": "Thriller"}},
+  {"code": "crime", "names": {"vi": "Tội phạm", "en": "Crime"}},
+  {"code": "war", "names": {"vi": "Chiến tranh", "en": "War"}},
+  {"code": "history", "names": {"vi": "Lịch sử", "en": "History"}}
+]
