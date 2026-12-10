@@ -147,6 +147,8 @@ class CatalogueApiTest extends IntegrationTestBase {
         mockMvc.perform(get("/api/movies").param("genre", "no-such-genre"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+        assertThat(redis.hasKey(CatalogApi.moviesKey(MovieStatus.NOW_SHOWING, "action", "vi"))).isTrue();
+        assertThat(redis.hasKey(CatalogApi.moviesKey(MovieStatus.NOW_SHOWING, "no-such-genre", "vi"))).isFalse();
         mockMvc.perform(get("/api/movies").param("status", "ENDED"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));

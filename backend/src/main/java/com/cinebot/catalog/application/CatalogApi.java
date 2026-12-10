@@ -114,6 +114,9 @@ public class CatalogApi {
         if (cached.isPresent()) {
             return cached.get();
         }
+        if (code != null && genres.findByCode(code).isEmpty()) {
+            return List.of();
+        }
         List<MovieSummaryResponse> loaded = new ArrayList<>();
         for (MovieDraft draft : loadMovies(status, code, tag)) {
             loaded.add(draft.summary());
