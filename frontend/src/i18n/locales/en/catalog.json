@@ -11,7 +11,19 @@
     "morePosters": "More movies",
     "empty": "No movies in this category",
     "emptyGenre": "No movies in this genre",
-    "loading": "Loading movies"
+    "loading": "Loading movies",
+    "heroLabel": "Now showing movies",
+    "heroLoading": "Loading the featured film",
+    "heroDots": "Choose a featured movie",
+    "previousMovie": "Previous movie",
+    "nextMovie": "Next movie",
+    "showMovie": "Show movie {{current}} of {{total}}, {{title}}",
+    "slideLabel": "{{current}} of {{total}}, {{title}}",
+    "roleCarousel": "carousel",
+    "roleSlide": "slide",
+    "posterRow": "Movie posters",
+    "previousPosters": "Previous poster page",
+    "nextPosters": "Next poster page"
   },
   "card": {
     "details": "Movie details {{title}}",
