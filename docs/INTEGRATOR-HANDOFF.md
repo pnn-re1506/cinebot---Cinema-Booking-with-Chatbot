@@ -33,7 +33,7 @@ Last updated: 2026-12-10 (Wave 1 in progress; design change D-044…D-048 docume
 ## 3. Sources of truth (read in this order)
 
 1. `.cursor/rules/project-core.mdc` (always applied) and the other `.cursor/rules/*.mdc`
-2. `docs/PROGRESS.md` – status, decision log (D-001…D-053), open questions (Q2…Q13), changelog
+2. `docs/PROGRESS.md` – status, decision log (D-001…D-054), open questions (Q2…Q13), changelog
 3. `docs/AGENT-EXECUTION-PLAN.md` – §1 mechanics, §3 waves, §4 ownership and Flyway ranges, §5 task cards, §6 prompt template and checks, §7 gates, §8 port catalogue, §9 skills per task
 4. `docs/RULES.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/PRD.md`, `docs/api/openapi.yaml`, `shared/fixtures/*.json`
 
@@ -67,7 +67,8 @@ Last updated: 2026-12-10 (Wave 1 in progress; design change D-044…D-048 docume
 - **`best-of-n-runner` does not always create a worktree.** In Wave 1 all six agents worked in the main checkout, switching branches and stashing each other's files. From Wave 2: create one worktree per task yourself before launching (`git worktree add ..\cinebot-<id> -b agent/<id>-<slug> main`) and put that absolute path in the prompt ("work only in <path>"). Never touch the main checkout while agents run.
 
 - On OneDrive, `git worktree remove --force` often unregisters the worktree but leaves a folder behind ("Directory not empty"); delete the leftover folder separately.
-- The owner's machine runs a Windows PostgreSQL 16 service on port 5432, so a local run needs `$env:POSTGRES_PORT = "5433"` for `docker compose up -d` and `$env:DB_URL = "jdbc:postgresql://localhost:5433/cinebot"` for the backend (README). Testcontainers is not affected.
+- The owner's machine runs a Windows PostgreSQL 16 service on port 5432. The owner's root `.env` (git-ignored) sets `POSTGRES_PORT=5433`; a backend run from source then needs `$env:DB_URL = "jdbc:postgresql://localhost:5433/cinebot"` (README). Testcontainers is not affected.
+- Since D-054 the owner keeps `docker compose up -d` running (PostgreSQL, Redis, backend on :8080, `restart: unless-stopped`). Before running the backend from source, `docker compose stop backend` (port 8080). After merging backend code, refresh it with `docker compose up -d --build backend`.
 - The shell's working directory persists between calls: always pass the main checkout as the working directory for merges, or a merge may run inside a worktree.
 - Stale `target/surefire-reports` inflate the backend test count; use `mvnw clean verify` for gate numbers.
 - The Shell auto-review sometimes blocks `git merge`, `git commit`, `git push`, history rewrites or ref deletions. If the action is approved by the owner, retry the identical command with `request_smart_mode_approval: true` and the exact block reason.

@@ -137,10 +137,10 @@ Before launch the integrator adjusted shared pieces so the parallel tasks would 
 cd frontend
 $env:VITE_USE_MOCKS = "true"; pnpm dev        # http://localhost:5173
 
-# Real backend with the demo data (15 movies, 7 days of showtimes, cinema, snacks, demo accounts)
-docker compose up -d
-cd backend
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"   # Swagger UI: http://localhost:8080/swagger-ui.html
+# Real backend with the demo data (15 movies, 7 days of showtimes, cinema, snacks, demo accounts).
+# PostgreSQL, Redis and the backend run as containers that keep running and restart on their own (D-054).
+docker compose up -d                        # Swagger UI: http://localhost:8080/swagger-ui.html
+docker compose up -d --build backend        # after backend code changes
 
 # Frontend against the real backend (Vite forwards /api to port 8080)
 cd frontend

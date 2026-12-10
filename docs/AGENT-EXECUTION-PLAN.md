@@ -610,9 +610,9 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 
 #### I2 Deploy and README
 - **Depends on:** I1.
-- **Owns:** `Dockerfile`, `deploy/**` (`compose.prod.yml`, `Caddyfile`, backup script), `README.md`, `docs/DEPLOY.md`.
+- **Owns:** `backend/Dockerfile` (exists since D-054; adjust only if production needs it), `deploy/**` (`compose.prod.yml`, `Caddyfile`, backup script), `README.md`, `docs/DEPLOY.md`.
 - **Deliverables:**
-  - **Backend image.**
+  - **Backend image:** reuse `backend/Dockerfile` (D-054); production runs it with profile `prod` and real secrets.
   - **VPS hosting** (D-050, `ARCHITECTURE.md` §14): Docker Compose with Caddy, backend, `postgres:16`, `redis:7` (AOF, `noeviction`); only Caddy published (80/443); Caddy serves `dist/public` on `<domain>` and `dist/admin` on `admin.<domain>` with SPA fallback and proxies `/api/*`; DNS `A` records for both hosts; firewall (22 key-only, 80, 443).
   - **SSE proxy check** of §14 passed on the VPS through both hosts (recorded in `docs/DEPLOY.md`).
   - **Backups:** nightly `pg_dump` after the 03:00 reset, 7 days kept, copied off the VPS; restore tested once.
