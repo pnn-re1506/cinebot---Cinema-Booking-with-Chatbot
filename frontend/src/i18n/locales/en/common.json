@@ -15,7 +15,9 @@
     "hotlineLabel": "Hotline",
     "cinemaDetails": "See cinema details",
     "findBooking": "Find my booking",
-    "adminDemo": "Admin demo"
+    "adminDemo": "Admin demo",
+    "tmdbNotice": "Movie images provided by TMDB. This product uses TMDB data but is not endorsed or certified by TMDB.",
+    "tmdbLink": "The Movie Database (TMDB)"
   },
   "language": {
     "label": "Language",

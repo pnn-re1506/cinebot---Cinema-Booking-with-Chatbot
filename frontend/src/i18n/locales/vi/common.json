@@ -15,7 +15,9 @@
     "hotlineLabel": "Hotline",
     "cinemaDetails": "Xem thông tin rạp",
     "findBooking": "Tìm vé của tôi",
-    "adminDemo": "Admin demo"
+    "adminDemo": "Admin demo",
+    "tmdbNotice": "Ảnh phim do TMDB cung cấp. Sản phẩm này dùng dữ liệu của TMDB nhưng không được TMDB xác nhận hay chứng nhận.",
+    "tmdbLink": "The Movie Database (TMDB)"
   },
   "language": {
     "label": "Ngôn ngữ",

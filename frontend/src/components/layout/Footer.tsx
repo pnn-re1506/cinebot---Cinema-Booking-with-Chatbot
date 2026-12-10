@@ -42,7 +42,18 @@ export function Footer() {
           </Link>
         </nav>
       </div>
-      <p className="font-label text-muted-foreground mt-8">{t("demoDisclaimer")}</p>
+      <p className="mt-8 text-xs text-muted-foreground">
+        {t("footer.tmdbNotice")}{" "}
+        <a
+          href="https://www.themoviedb.org"
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`underline hover:text-primary ${focusRing}`}
+        >
+          {t("footer.tmdbLink")}
+        </a>
+      </p>
+      <p className="font-label text-muted-foreground mt-4">{t("demoDisclaimer")}</p>
     </footer>
   );
 }
