@@ -331,8 +331,20 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
   - role-based guard for `/admin` (IX-1 moves it to the root of the admin app on `admin.<domain>`).
 - **Tests:** login flow; a 401 triggers a single refresh; the guard redirects.
 
+#### F2b Home carousels (follow-up, D-043)
+- **Depends on:** F2 merged.
+- **Owns:** `FE/pages/HomePage.tsx` (+ test), `FE/features/movies/**`, `catalog` namespace and `mocks/handlers/catalog.ts`.
+- **Deliverables:** `DESIGN.md` §8.1 hero carousel (one now-showing movie, arrows + dots, no autoplay, Left/Right keys) and poster-row carousel of `MovieCard` on `components/ui/carousel.tsx` (arrows scroll a page, disabled at the ends, swipe on touch); the grid is replaced.
+- **Tests:** arrows and dots change the hero movie; keyboard navigation; arrows disabled at the ends; labels in both languages.
+
+#### D-042 fix Hide future showtimes of ended movies (follow-up)
+- **Depends on:** B3 merged.
+- **Owns:** `BE/schedule/**` and its tests.
+- **Deliverables:** `GET /api/movies/{slug}/showtimes` returns empty days for an `ENDED` movie (like coming soon); `GET /api/showtimes/{id}` returns `404 NOT_FOUND` for a not-yet-started showtime of an `ENDED` movie (the contract lists only 200/404).
+- **Tests:** both endpoints with an `ENDED` movie; started showtimes and `NOW_SHOWING` movies unchanged.
+
 **Gate G1:**
-- Merge order: B1, B2, B3, B4, F1, F2, F3.
+- Merge order: B1, B2, B3, B4, F1, F2, F3, then F2b and the D-042 fix.
 - Full CI.
 - Bugbot review of the wave diff.
 - The ports used by B3 have real implementations, or tracked follow-ups.

@@ -95,7 +95,7 @@ Repo
 ### Phase 1 – Catalogue and schedule 🟨 (B2 pending)
 
 - [x] B1: `OrphanSeatRule`, `PriceCalculator`, `MembershipPolicy` passing the shared fixtures
-- [ ] B2: seed loader: cinema, 5 rooms with layouts (`ARCHITECTURE.md` §5.5), genres, ~6 now-showing + ~6 coming-soon movies (VI/EN), snacks, pricing
+- [ ] B2: seed loader: cinema, 5 rooms with layouts (`ARCHITECTURE.md` §5.5), genres, 10 now-showing + 5 coming-soon movies (VI/EN, D-052), snacks, pricing
 - [ ] B2: catalogue APIs: movies list/detail, cinema, snacks (Redis cache)
 - [x] B3: showtimes by date, showtime detail; `RollingShowtimeJob` + startup run + lazy guard; simulated occupancy into `sold_seats` (`BR-25`, `BR-26`)
 - [x] B3: room overlap exclusion constraint + test (`BR-22`)
@@ -218,7 +218,7 @@ Prerequisites already in v1: ticket `qr_token`/`admits`, booking token, one app 
 | D-031 | 2026-11-11 | Rate limits (operational, `cinebot.rate-limits.*`): login 10/min per IP, register 5/min per IP, booking lookup 5/min per IP (`BR-21`), hold creation 20/min per owner | Proposed by integrator; owner may change |
 | D-032 | 2026-11-11 | Spring Boot 3.5.x (not 4.x) for library compatibility (springdoc, ShedLock, Bucket4j); pnpm 12.4.2, Node 22 | Accepted (W0-2, W0-3) |
 | D-034 | 2026-11-11 | Cinema seed: **CineBot Lumière**, `123 Đường Demo, Quận 1, TP.HCM`, hotline `028 0000 0000`, opening hours `08:30 – 24:00` (clearly fictional demo values) | Confirmed by owner |
-| D-035 | 2026-11-11 | Seed movies: 15 real films (10 now showing, 5 coming soon), drafted by the integrator with verified official YouTube trailers, approved by the owner before B2 runs. Posters/backdrops are TMDB image URLs with TMDB attribution in the footer (added by the integrator after F1 merges, since F1 owns `common`) | Confirmed by owner (list pending) |
+| D-035 | 2026-11-11 | Seed movies: 15 real films (10 now showing, 5 coming soon), drafted by the integrator with verified official YouTube trailers, approved by the owner before B2 runs. Posters/backdrops are TMDB image URLs with TMDB attribution in the footer (added by the integrator after F1 merges, since F1 owns `common`) | Confirmed by owner; list approved 2026-12-10 (D-052) |
 | D-036 | 2026-11-11 | Port amendment before Wave 1: `CatalogQueryService.findMovieBySlug` and `findMovieDisplay` (`MovieDisplayInfo` for `MovieRef`); fallback tests split per port; `templates.json` moved from B3 to B2 | Integrator |
 | D-037 | 2026-11-11 | The BR-26 walk-in sale is one `CONFIRMED` booking (channel `ADMIN`) that may exceed the 8-unit cap of BR-05, and is the only writer of `sold_seats` besides `confirmPaid` (ER-10) | Integrator (needed by BR-26) |
 | D-038 | 2026-11-11 | Refresh rotation: the successor token is HMAC-SHA256(parent, JWT secret) so the 10-second grace retry can re-send the same cookie without storing raw tokens; only hashes are stored. Post-grace reuse returns `TOKEN_REUSED` | Accepted at review (B4) |
@@ -235,6 +235,8 @@ Prerequisites already in v1: ticket `qr_token`/`admits`, booking token, one app 
 | D-051 | 2026-12-10 | Worker agents run **Grok 4.7 xhigh** (`grok-4.7-xhigh`) from the rest of Wave 1 on, because `grok-4.7-high-fast` (D-025) is no longer offered | Confirmed by owner |
 | D-047 | 2026-12-10 | **Seat-map freshness via SSE** (`GET /api/showtimes/{id}/seat-events`), no polling. Redis pub/sub → one pattern subscription per instance → `SseEmitter`s; reload on every (re)connect; `publish_expired.lua` announces TTL expiries; events carry no booking ids (`ER-10b`). Operational defaults: heartbeat 15 s, emitter timeout 30 min, per-IP stream cap (`cinebot.sse.*`) | Owner chose SSE; mechanics proposed by integrator |
 | D-048 | 2026-12-10 | **Admin (and later kiosk) on their own subdomains** (`admin.<domain>`, `kiosk.<domain>`) as separate builds; the public bundle has no admin code or links, enforced by a CI check (`ER-26`). Host-only refresh cookies give each app its own session. Server-side authorization is unchanged and remains the real protection. The admin URL is published only in the README | Confirmed by owner (no public admin link) |
+| D-052 | 2026-12-10 | **Seed movies approved** (resolves Q3). Now showing: Toy Story, The Lion King, Big, Remember the Titans, Home Alone, Forrest Gump, Jurassic Park, Man on Fire, The Matrix, Pulp Fiction. Coming soon: My Neighbor Totoro, Cast Away, The Green Mile, Training Day, Saving Private Ryan. Age ratings mapped from the US ratings (G→P, PG→K, PG-13→T13, R→T16/T18); now-showing `releaseDate` = original release date; coming-soon `release_offset_days` +7/+14/+21/+28/+35; 14 genre codes; 29 daily template slots across the 5 rooms. Full values live in B2's seed files | Confirmed by owner |
+| D-053 | 2026-12-10 | **Seed snack menu:** `COMBO_SOLO` (1 popcorn M + 1 soft drink L) 99,000; `COMBO_COUPLE` (1 popcorn L + 2 soft drinks L) 129,000; `POPCORN_M` 59,000; `POPCORN_L` 79,000; `DRINK_L` 45,000; `WATER` (500 ml) 20,000. Combos first; `imageUrl` null until images are chosen. Fixture codes and prices unchanged | Confirmed by owner (proposed by integrator) |
 | D-033 | 2026-11-11 | Schema details beyond §5.2: CHECKs on booking code length 8, `tickets.admits` in (1, 2), email types, discount day Mon–Fri, locales `vi`/`en`; `booking_snacks` PK `(booking_id, snack_id)`; FK lookup indexes | Accepted at G0 |
 
 ## 5. Open Questions
@@ -243,7 +245,7 @@ Prerequisites already in v1: ticket `qr_token`/`admits`, booking token, one app 
 | --- | --- | --- |
 | ~~Q1~~ | ~~Confirm the assumed values D-006, D-008, D-010, D-015, D-019~~ — resolved 2026-11-11, all confirmed | — |
 | Q2 | Is VNPay sandbox registration done? (Needs a merchant sandbox account: TMN code + hash secret.) | Phase 4 / Wave 3 |
-| Q3 | Approve the drafted list of 15 seed movies (D-035) | Wave 1 (B2) |
+| ~~Q3~~ | ~~Approve the drafted list of 15 seed movies (D-035)~~ — resolved by D-052 | — |
 | Q4 | Kiosk: what does "STT" mean (print sequence, ticket index in a booking, or queue number)? Should couple-seat tickets print as 1 or 2 tickets? | Phase 9 |
 | Q5 | Kiosk verification: last 4 digits of phone (assumed) or OTP? | Phase 9 |
 | Q6 | Chatbot LLM provider and monthly budget | Phase 8 |
