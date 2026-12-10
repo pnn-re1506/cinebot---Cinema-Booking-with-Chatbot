@@ -1,0 +1,56 @@
+[
+  {
+    "code": "COMBO_SOLO",
+    "combo": true,
+    "price": 99000,
+    "sortOrder": 1,
+    "names": {"vi": "Combo Solo", "en": "Solo Combo"},
+    "descriptions": {
+      "vi": "1 bắp rang bơ (M) + 1 nước ngọt (L)",
+      "en": "1 buttered popcorn (M) + 1 soft drink (L)"
+    }
+  },
+  {
+    "code": "COMBO_COUPLE",
+    "combo": true,
+    "price": 129000,
+    "sortOrder": 2,
+    "names": {"vi": "Combo Đôi", "en": "Couple Combo"},
+    "descriptions": {
+      "vi": "1 bắp rang bơ (L) + 2 nước ngọt (L)",
+      "en": "1 buttered popcorn (L) + 2 soft drinks (L)"
+    }
+  },
+  {
+    "code": "POPCORN_M",
+    "combo": false,
+    "price": 59000,
+    "sortOrder": 3,
+    "names": {"vi": "Bắp rang bơ (M)", "en": "Buttered popcorn (M)"},
+    "descriptions": {"vi": null, "en": null}
+  },
+  {
+    "code": "POPCORN_L",
+    "combo": false,
+    "price": 79000,
+    "sortOrder": 4,
+    "names": {"vi": "Bắp rang bơ (L)", "en": "Buttered popcorn (L)"},
+    "descriptions": {"vi": null, "en": null}
+  },
+  {
+    "code": "DRINK_L",
+    "combo": false,
+    "price": 45000,
+    "sortOrder": 5,
+    "names": {"vi": "Nước ngọt (L)", "en": "Soft drink (L)"},
+    "descriptions": {"vi": null, "en": null}
+  },
+  {
+    "code": "WATER",
+    "combo": false,
+    "price": 20000,
+    "sortOrder": 6,
+    "names": {"vi": "Nước suối", "en": "Bottled water"},
+    "descriptions": {"vi": "500 ml", "en": "500 ml"}
+  }
+]

@@ -1,0 +1,7 @@
+[
+  {"name": "Room 1", "cleanupMinutes": 15, "singleRowCount": 10, "seatsPerSingleRow": 16, "coupleSeats": 8},
+  {"name": "Room 2", "cleanupMinutes": 15, "singleRowCount": 9, "seatsPerSingleRow": 14, "coupleSeats": 7},
+  {"name": "Room 3", "cleanupMinutes": 15, "singleRowCount": 8, "seatsPerSingleRow": 12, "coupleSeats": 6},
+  {"name": "Room 4", "cleanupMinutes": 15, "singleRowCount": 8, "seatsPerSingleRow": 12, "coupleSeats": 6},
+  {"name": "Room 5", "cleanupMinutes": 15, "singleRowCount": 6, "seatsPerSingleRow": 10, "coupleSeats": 5}
+]
