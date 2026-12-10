@@ -123,7 +123,8 @@ paths:
       summary: Showtimes of a movie for a range of days (date strip)
       description: |
         Returns one entry per day from `from` for `days` days, including days without showtimes
-        (the date strip disables them). Past showtimes are omitted (BR-24). Coming-soon movies return empty days (BR-23).
+        (the date strip disables them). Past showtimes are omitted (BR-24). Coming-soon and ended movies return
+        empty days (BR-23, D-042).
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - $ref: '#/components/parameters/Slug'
@@ -196,6 +197,7 @@ paths:
       tags: [Showtimes]
       operationId: getShowtime
       summary: Showtime detail with that day's prices
+      description: A future showtime of an ended movie is hidden and returns 404 `NOT_FOUND` (D-042).
       parameters:
         - $ref: '#/components/parameters/AcceptLanguage'
         - $ref: '#/components/parameters/ShowtimeId'

@@ -3,8 +3,8 @@
 | Item | Value |
 | --- | --- |
 | Last updated | 2026-12-10 |
-| Current phase | **Wave 1: 6/7 merged and pushed** (B1, B3, B4, F1, F2, F3); B2 waits for the movie list (Q3); G1 after B2, the D-042 fix and F2b (CI green). Design change D-044…D-048 documented; code follow-ups in IX-1 (before Wave 2) |
-| Overall v1 progress | Documentation done; backend and frontend skeletons merged; features 0% |
+| Current phase | **Wave 1 complete** (B1, B2, B3, B4, F1, F2, F2b, F3 and the D-042 fix merged); gate G1 passed locally, push and CI pending. Next: IX-1 (integrator, before Wave 2) |
+| Overall v1 progress | Phases 0–1 done; Phase 2 (auth) done except the deployment cookie doc; booking, payment, membership and admin not started |
 
 How to use this file (`ER-23`):
 - Tick a task only when it is merged to `main` with tests passing.
@@ -19,9 +19,9 @@ How to use this file (`ER-23`):
 
 | Area | State |
 | --- | --- |
-| Frontend | Skeleton (W0-3): TypeScript strict, every route as a placeholder, API client, i18n `vi`/`en`, MSW, design tokens; 31 tests. Prototype kept in `frontend/prototype/` as reference |
-| Backend | Skeleton (W0-2): Spring Boot 3.5.16, module packages, ports with fallbacks, security matrix, ProblemDetail errors, rate limiter, ShedLock; 20 tests |
-| Database / cache | `V1__schema.sql` (full v1 schema + initial pricing policy); `docker-compose.yml` with PostgreSQL 16 + Redis 7 |
+| Frontend | Home (hero + poster-row carousels), movie detail, cinema page, auth modal and guards, booking domain helpers; booking/checkout/admin pages still placeholders; 155 tests. Prototype kept in `frontend/prototype/` as reference |
+| Backend | Domain rules (orphan, pricing, membership), catalogue and cinema APIs with Redis cache, rolling schedule and showtime APIs, auth and `/api/me`, demo seed (`local`/`demo` profiles); 579 tests |
+| Database / cache | `V1__schema.sql` (full v1 schema + initial pricing policy), `V10__cinema_catalogue_columns.sql`; `docker-compose.yml` with PostgreSQL 16 + Redis 7 |
 | Docs | `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `RULES.md`, `PROGRESS.md`, `IMPLEMENTATION-PLAN.md`, `AGENT-EXECUTION-PLAN.md`, `TERMS.md`, `WAVE-SUMMARY.md`, `INTEGRATOR-HANDOFF.md`, `api/`. Earlier drafts deleted by the owner |
 | Agent rules | `.cursor/rules/*.mdc` (core, backend, Redis seat holds, migrations, frontend, testing) |
 | Deployment | None |
@@ -33,8 +33,8 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⏸ deferred
 | Phase | Name | Agent wave / tasks | Status |
 | --- | --- | --- | --- |
 | 0 | Foundations | Wave 0: W0-1, W0-2, W0-3 | ✅ |
-| 1 | Catalogue and schedule | Wave 1: B1, B2, B3, F1, F2 | ⬜ |
-| 2 | Authentication | Wave 1: B4, F3 | ⬜ |
+| 1 | Catalogue and schedule | Wave 1: B1, B2, B3, F1, F2, F2b | ✅ |
+| 2 | Authentication | Wave 1: B4, F3 | 🟨 |
 | 3 | One-page booking, holds (Redis), SSE seat events, app split | Wave 2: IX-1, B5a, B5b, F4 | ⬜ |
 | 4 | Checkout and payment | Wave 3: B6, B7, F5 | ⬜ |
 | 5 | Membership | Wave 3: B8, F6 | ⬜ |
@@ -48,7 +48,7 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⏸ deferred
 | Gate | Status | Notes |
 | --- | --- | --- |
 | G0 – contract frozen, skeletons green | ✅ 2026-11-11 | Both branches merged; `mvnw verify` (20 tests) and the frontend checks (31 tests) pass locally and in GitHub Actions |
-| G1 – domain, catalogue, auth | 🟨 | 6/7 tasks merged; backend 564 tests, frontend 139 tests green locally. Wave 1 code pushed; GitHub Actions green on `ab3f752` (2026-12-10). Remaining: B2, D-042 fix, F2b, Bugbot review |
+| G1 – domain, catalogue, auth | 🟨 | All Wave 1 tasks merged; `mvnw clean verify` 579 tests and the frontend checks (155 tests) green locally on 2026-12-10. Bugbot review of the whole wave: 2 findings fixed (unknown genres no longer cached; showtimes request no longer sends the device date). Remaining: push and GitHub Actions green |
 | G2 – booking core + security review | ⬜ | |
 | G3 – payment, tickets, membership + security review | ⬜ | |
 | G4 – admin and demo | ⬜ | |
@@ -92,19 +92,22 @@ Repo
 
 *Done when:* `docker compose up`, the backend and `pnpm dev` all run locally; CI is green; contract tagged `contract-v1.0.0`.
 
-### Phase 1 – Catalogue and schedule 🟨 (B2 pending)
+### Phase 1 – Catalogue and schedule ✅
 
 - [x] B1: `OrphanSeatRule`, `PriceCalculator`, `MembershipPolicy` passing the shared fixtures
-- [ ] B2: seed loader: cinema, 5 rooms with layouts (`ARCHITECTURE.md` §5.5), genres, 10 now-showing + 5 coming-soon movies (VI/EN, D-052), snacks, pricing
-- [ ] B2: catalogue APIs: movies list/detail, cinema, snacks (Redis cache)
+- [x] B2: seed loader: cinema, 5 rooms with layouts (`ARCHITECTURE.md` §5.5), genres, 10 now-showing + 5 coming-soon movies (VI/EN, D-052), snacks (D-053), 29 template slots
+- [x] B2: catalogue APIs: movies list/detail, cinema, snacks (Redis cache `cb:cat:*`, 60 s)
+- [x] D-042 fix: ended movies return empty days; their future showtimes return 404 `NOT_FOUND`
 - [x] B3: showtimes by date, showtime detail; `RollingShowtimeJob` + startup run + lazy guard; simulated occupancy into `sold_seats` (`BR-25`, `BR-26`)
 - [x] B3: room overlap exclusion constraint + test (`BR-22`)
 - [x] F1: `orphanRule.ts` with the shared fixture, money/date formatters, error mapping, booking store
 - [x] F2: Home (hero, tabs, genre chips, `MovieCard` with hover info), Movie detail (info, synopsis, trailer, `DateStrip`, `ShowtimeList`), Cinema page; `AgeBadge`, skeleton, empty and error states
+- [x] F2b: home hero carousel and poster-row carousels with arrows (D-043)
+- [x] TMDB attribution in the public footer (D-035)
 
 *Done when:* moving the clock forward still gives 7 days of showtimes; coming-soon movies cannot be booked; VI/EN switches movie content.
 
-### Phase 2 – Authentication 🟨
+### Phase 2 – Authentication 🟨 (deployment cookie doc pending)
 
 - [x] B4: register, login, refresh rotation with reuse detection and grace window, logout (`ARCHITECTURE.md` §7)
 - [x] B4: `/api/me` GET/PUT; rate limit on login; demo users
@@ -114,7 +117,7 @@ Repo
 
 ### Phase 3 – One-page booking, holds (Redis), SSE ⬜
 
-- [ ] IX-1 (integrator): regenerate types from contract v1.1.0 + tag; frontend split into public and admin apps (`ARCHITECTURE.md` §11.1) with the isolation check; remove the footer admin link, add `/terms`; `SecurityConfig` (drop `/api/staff/**`, public seat-events, admin origin); new `SeatEventSource` port + `SeatInventory.publishExpired`
+- [ ] IX-1 (integrator): regenerate types from contract v1.1.0 + tag; frontend split into public and admin apps (`ARCHITECTURE.md` §11.1) with the isolation check; remove the admin links from the public footer and `AccountMenu`, add `/terms`; `SecurityConfig` (drop `/api/staff/**`, public seat-events, admin origin); new `SeatEventSource` port + `SeatInventory.publishExpired`
 - [ ] B5a: Lua scripts `load_sold`, `snapshot`, `commit_hold`, `release_hold`, `extend_hold`, `claim_for_sale`, `mark_sold`, `publish_expired` (`ARCHITECTURE.md` §6.3)
 - [ ] B5a: `RedisSeatInventory` + `SeatHoldCoordinator` (optimistic row versions, 3 retries, orphan rule in Java) (`ARCHITECTURE.md` §6.4)
 - [ ] B5a: sold mirror + `SoldSetReconcileJob`; pub/sub seat events + `RedisSeatEventSource`; Redis health indicator
@@ -225,7 +228,7 @@ Prerequisites already in v1: ticket `qr_token`/`admits`, booking token, one app 
 | D-039 | 2026-11-11 | Registration requires a phone number (the contract's `RegisterRequest` requires it) | Contract |
 | D-040 | 2026-11-11 | Ticket prices come from the pricing policy in force at the **showtime start** (`PricingService.quote(startsAt)`); BR-04 still snapshots that price into the booking at hold time | Confirmed by owner |
 | D-041 | 2026-11-11 | A qualifying member purchase after `vipUntil` but before the 01:00 evaluation **renews from the old `vipUntil`** (same result as the job; `vipSince` unchanged; event `VIP_RENEWED`). B1's `MembershipPolicy.confirm` currently grants a new period from the purchase – **B8 must change it** | Confirmed by owner |
-| D-042 | 2026-11-11 | Future showtimes of a movie that becomes `ENDED` are **hidden** from customer endpoints (like coming-soon: empty days; `getShowtime` → `NOT_BOOKABLE`/hidden per contract). B3 currently returns them as `SALES_CLOSED` – **follow-up fix in schedule** before G1 | Confirmed by owner |
+| D-042 | 2026-11-11 | Future showtimes of a movie that becomes `ENDED` are **hidden** from customer endpoints (like coming-soon: empty days; `getShowtime` of a future showtime → 404 `NOT_FOUND`). Implemented by the D-042 fix task before G1 | Confirmed by owner |
 | D-043 | 2026-11-11 | Home page: hero carousel (one now-showing movie at a time, arrows + dots, no autoplay) and a horizontal poster-row carousel with arrows instead of the grid (`DESIGN.md` §8.1). Implemented by a small follow-up task **F2b** (owns `pages/HomePage.tsx`, `features/movies/**`) in parallel with B2 | Confirmed by owner |
 | D-044 | 2026-12-10 | **Staff check-in dropped** (FR-CHECKIN, BR-K-04…06, `/api/staff/**`). Tickets are checked manually at the entrance. `STAFF` role and `CHECKED_IN` / `checked_in_at` stay in the frozen V1 schema and contract as reserved, unused values. Kiosk (lookup + print) stays planned | Confirmed by owner |
 | D-045 | 2026-12-10 | **One booking page**: ticket counts, seat map, snacks below the map (reference: Cinestar), fixed summary bar. The hold is created when the customer clicks **"Book" (Đặt vé)**, with seats and snacks in one `POST /api/bookings` (`BR-09`); the countdown starts on checkout; going back from checkout releases the hold and restores the selection (`BR-10`) | Confirmed by owner |
@@ -277,6 +280,7 @@ Prerequisites already in v1: ticket `qr_token`/`admits`, booking token, one app 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-10 | **Wave 1 completed, gate G1 (local).** Merged the D-042 fix (schedule), B2 (catalogue, cinema, room layouts, Redis catalogue cache, `V10`, demo seed: 15 movies, 14 genres, 6 snacks, 29 template slots) and F2b (hero and poster-row carousels). Integrator: TMDB attribution in the footer; Bugbot review of the whole wave with 2 fixes (unknown genre codes not cached in Redis; the movie page lets the server pick the first showtime day); footer cinema links named by their visible text (worker fix). Docs: `openapi.yaml` (ended movies return empty days, `getShowtime` 404), `ARCHITECTURE.md` (§5.2 V10 columns, §6.2 `cb:cat:*` keys), `DESIGN.md` §8.1 (hero tag and fallbacks), D-042 wording. Backend 579 tests, frontend 155 tests. D-052, D-053 |
 | 2026-12-10 | **Terms text and VPS hosting.** Added `TERMS.md` (D-049, resolves Q14); Q8 resolved (owner deleted the earlier drafts); self-hosted VPS (D-050): `ARCHITECTURE.md` §11.1, §12, §14 rewritten with the SSE proxy check, ADR 014; `IMPLEMENTATION-PLAN.md` §9; I2 card; risks; Q7 narrowed to the domain and VPS provider. Refreshed `INTEGRATOR-HANDOFF.md` §2 (Wave 1 is pushed; the abandoned 2026-11-18 design commit is noted). |
 | 2026-12-10 | **Design change D-044…D-048** (docs only; code follows in IX-1 and Wave 2–4 tasks). Dropped staff check-in; one-page booking with the hold on "Book" (seats + snacks); checkout confirmations and Terms page; SSE seat events instead of polling; admin/kiosk on their own subdomains. Updated `RULES.md` (BR-09, BR-10, BR-12, BR-20a new, BR-27, BR-28, ER-10b new, ER-14, ER-25, ER-26 new, §3.2), `PRD.md`, `ARCHITECTURE.md` (§3, §4.1, §5.2, §6.3–6.9, §7, §8, §9.1, §10, §11.1 new, §12–15, ADR 011–013), `DESIGN.md` (§6.2, §6.3, §7, §8.2–8.5, §11), `IMPLEMENTATION-PLAN.md`, `AGENT-EXECUTION-PLAN.md` (IX-1 new; B5a, B5b, F4, B6, F5, F7, F8, I1, I2; ports `SeatEventSource`, `publishExpired`), contract `openapi.yaml` v1.1.0 + `api/README.md`, `.cursor/rules`. Q14 added. |
 | 2026-11-11 | **Wave 1 (6/7) merged.** B1 (domain rules, `PricingService`, 75/75 fixture cases), B3 (rolling schedule, walk-in occupancy, showtime APIs), B4 (auth, rotation, `/api/me`, demo users), F1 (booking domain, money, errors, countdown, store), F2 (home, movie detail, cinema page), F3 (auth modal, store, guards). The runner put all six agents in the main checkout; the integrator sorted the work into per-task commits by ownership. Integrator fixes: localised dialog close label and overlay ref, removed F2's test-only `QueryGate`, allowed CORS preflight through the auth guard. D-037…D-039, Q10…Q13. |

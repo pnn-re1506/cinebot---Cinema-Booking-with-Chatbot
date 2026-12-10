@@ -2,7 +2,7 @@
 
 A catch-up report for the owner. One section per wave: what was built, where it lives, how to try it, what was decided and what is still open. Status and the full decision log stay in [`PROGRESS.md`](PROGRESS.md); the build process is in [`AGENT-EXECUTION-PLAN.md`](AGENT-EXECUTION-PLAN.md).
 
-Last updated: 2026-12-10 (after Wave 1, 6 of 7 tasks; design change D-044…D-048).
+Last updated: 2026-12-10 (Wave 1 complete, gate G1 passed locally; design change D-044…D-048).
 
 ---
 
@@ -15,7 +15,7 @@ Last updated: 2026-12-10 (after Wave 1, 6 of 7 tasks; design change D-044…D-04
 | Wave | Content | Status |
 | --- | --- | --- |
 | 0 | Foundation: contract, backend skeleton, frontend skeleton | ✅ Gate G0 passed, pushed, CI green |
-| 1 | Domain rules, catalogue, schedule, auth (7 tasks) | 🟨 6/7 merged and pushed, CI green; B2 (catalogue + seed) waits for the movie list |
+| 1 | Domain rules, catalogue, schedule, auth (7 tasks + F2b + D-042 fix) | ✅ All merged; gate G1 green locally, push and CI pending |
 | 2–5 | Booking core, payment/tickets/membership, admin, release | ⬜ |
 
 ---
@@ -49,7 +49,7 @@ Last updated: 2026-12-10 (after Wave 1, 6 of 7 tasks; design change D-044…D-04
 
 ---
 
-## Wave 1 – Domain, catalogue, schedule, auth (6 of 7 merged)
+## Wave 1 – Domain, catalogue, schedule, auth (complete)
 
 Before launch the integrator adjusted shared pieces so the parallel tasks would not block each other: the catalogue port gained "find movie by slug" and "movie display info" (D-036), fallback tests were split per port, `templates.json` moved to B2 and `lib/dates.ts` to F2.
 
@@ -92,6 +92,27 @@ Before launch the integrator adjusted shared pieces so the parallel tasks would 
 - Fixes: translated dialog close label and a React ref warning, removed a test-only workaround from F2's pages, allowed browser CORS pre-checks on the login endpoints.
 - Result on `main`: **backend 564 tests, frontend 139 tests, all green.**
 
+### B2 · Catalogue, cinema and demo data (backend)
+- APIs: movie list (by status and genre) and detail, snack menu, cinema info with rooms. Answers are cached in Redis for 60 seconds; if Redis is down the pages still load from the database. VIP members see the snack discount, which is never stored in the shared cache.
+- Room seat layouts generated from a short description per room (standard, VIP and couple rows).
+- Demo data (loaded in the `local` and `demo` profiles, safe to load twice): CineBot Lumière with 5 rooms, 14 genres, the **15 approved movies** (D-052: 10 now showing, 5 coming soon one week apart, Vietnamese and English titles and synopses, official trailers, TMDB posters), the **6 snacks** (D-053) and **29 daily showtime slots** that never overlap.
+- One small migration (`V10`): cinema opening hours, map link, genre order per movie.
+
+### D-042 fix · Ended movies (backend)
+- A movie marked "ended" shows no showtimes any more, and its leftover future showtimes return "not found".
+
+### F2b · Home carousels (frontend)
+- Hero: one now-showing movie at a time, with ‹ › arrows, dots and the Left/Right keys; no autoplay; "Watch trailer" appears only when the movie has a trailer.
+- Now showing / Coming soon rows scroll sideways a page at a time with ‹ › arrows (swipe on phones); the arrows are disabled at the ends.
+
+### Integrator work at gate G1
+- TMDB credit and link in the footer (TMDB supplies the movie images).
+- **Bugbot review of the whole wave.** It found two problems, both fixed with tests:
+  - a made-up genre in the movie-list address created a new Redis entry each time; unknown genres are no longer cached;
+  - the movie page sent the visitor's own date to the server, so a phone with the wrong date saw an error; the server now picks the day.
+- The footer's two "See cinema details" links are now read out by screen readers as written (small fix by a worker agent).
+- Result on `main`: **backend 579 tests, frontend 155 tests, all green.**
+
 ### Decisions taken in Wave 1
 | ID | Decision |
 | --- | --- |
@@ -104,6 +125,8 @@ Before launch the integrator adjusted shared pieces so the parallel tasks would 
 | D-041 | Buying in the VIP gap renews from the old expiry date |
 | D-042 | Leftover showtimes of an ended movie are hidden from customers |
 | D-043 | Home page gets a hero carousel and a horizontal poster row, both with ‹ › arrows |
+| D-052 | The 15 seed movies, their age ratings, release dates and the 29 daily showtime slots are approved |
+| D-053 | Snack menu: solo combo 99k, couple combo 129k, popcorn M 59k / L 79k, soft drink L 45k, water 20k |
 
 ---
 
@@ -114,25 +137,26 @@ Before launch the integrator adjusted shared pieces so the parallel tasks would 
 cd frontend
 $env:VITE_USE_MOCKS = "true"; pnpm dev        # http://localhost:5173
 
-# Backend (auth and /api/me work; showtimes appear once B2 seeds movies and rooms)
+# Real backend with the demo data (15 movies, 7 days of showtimes, cinema, snacks, demo accounts)
 docker compose up -d
 cd backend
 .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"   # Swagger UI: http://localhost:8080/swagger-ui.html
+
+# Frontend against the real backend (Vite forwards /api to port 8080)
+cd frontend
+pnpm dev
 ```
 
-Until B2 is merged the real backend has no movies or rooms, so the catalogue pages only show data in mock mode.
+Seat selection, booking and payment are not built yet (Wave 2–3); the "Book" buttons lead to placeholder pages.
 
 ---
 
-## Still open before gate G1
+## After gate G1
 
-1. **Movie list** (10 now showing + 5 coming soon) – drafted by the integrator, approved by the owner.
-2. **B2** – catalogue APIs, cinema, rooms and seat layouts, snacks, seed data, `templates.json`.
-3. **D-042 fix** – hide future showtimes of ended movies (schedule module).
-4. **F2b** – home hero and poster-row carousels with arrows (D-043), in parallel with B2.
-5. Bugbot review of the wave, push to GitHub, CI green.
+1. Push to GitHub and check CI (waits for the owner's go-ahead).
+2. **IX-1** (integrator, before Wave 2): contract v1.1.0 types, split the frontend into public and admin apps, remove the admin links from the public site, `/terms`, security and port changes for Wave 2.
 
-Carried to later waves: D-041 change in `MembershipPolicy` (B8, Wave 3); empty-selection error code (Q13, B5b, Wave 2); TMDB credit in the footer (after B2).
+Carried to later waves: D-041 change in `MembershipPolicy` (B8, Wave 3); empty-selection error code (Q13, B5b, Wave 2); same-site cookie setup for deployment (I2).
 
 ---
 

@@ -212,7 +212,7 @@ The public app contains none of the admin routes; an unknown path such as `/admi
 ### 8.1 Discovery
 
 **Home (`/`)**
-- **Hero carousel** (prototype `BrowseView`, D-043): one now-showing movie at a time – backdrop, tag, age badge, duration, title, director, genres, synopsis (2 lines), "Book tickets" and "Watch trailer" (opens a dialog) buttons. Previous/next arrow buttons and position dots switch the movie; no autoplay (respects `prefers-reduced-motion`); arrows and dots are labelled and keyboard reachable (Left/Right keys when focused).
+- **Hero carousel** (prototype `BrowseView`, D-043): one now-showing movie at a time – backdrop (poster when there is no backdrop), tag (the localised "Now showing" label), age badge, duration, title, director, genres, synopsis (2 lines), "Book tickets" and "Watch trailer" (opens a dialog; only when the movie has a trailer) buttons. Previous/next arrow buttons and position dots switch the movie; no autoplay (respects `prefers-reduced-motion`); arrows and dots are labelled and keyboard reachable (Left/Right keys when focused).
 - **Tabs** "Now showing / Coming soon" (`?tab=coming-soon`), plus genre chips (from the prototype).
 - **Poster row carousel** of `MovieCard` (D-043): a horizontal row with previous/next arrow buttons that scroll by a page of cards (built on `components/ui/carousel.tsx` / embla, already installed); touch swipe on mobile; arrows disabled at the ends.
   - Desktop hover: an overlay slides up with genres, duration, country, audio/subtitle language and the CTA.

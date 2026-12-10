@@ -16,24 +16,24 @@ Last updated: 2026-12-10 (Wave 1 in progress; design change D-044…D-048 docume
 
 | Item | Value |
 | --- | --- |
-| Gate | **G0 passed** (2026-11-11). **G1 open:** Wave 1 is 6/7 merged (B2 missing) |
-| `main` | equal to `origin/main` (github.com/pnn-re1506/cinebot---Cinema-Booking-with-Chatbot), including the 2026-12-10 design docs (`ab3f752`); tag `contract-v1.0.0` (`contract-v1.1.0` is tagged by IX-1) |
-| Backend | Skeleton + B1 (domain rules, pricing), B3 (schedule), B4 (auth); 564 tests locally |
-| Frontend | Skeleton + F1 (booking domain), F2 (catalogue pages), F3 (auth); 139 tests locally |
-| CI | `.github/workflows/backend.yml`, `frontend.yml` run only when their code paths or `docs/api/**` change (a docs-only push runs nothing). Both green on `ab3f752`, the first run that covers the Wave 1 code |
+| Gate | **G0 passed** (2026-11-11). **G1 green locally** (2026-12-10): all Wave 1 work merged, Bugbot review done; push and CI pending the owner's go-ahead |
+| `main` | ahead of `origin/main` (github.com/pnn-re1506/cinebot---Cinema-Booking-with-Chatbot) by the G1 commits until pushed; tag `contract-v1.0.0` (`contract-v1.1.0` is tagged by IX-1) |
+| Backend | Skeleton + B1 (domain rules, pricing), B2 (catalogue, cinema, seed), B3 (schedule + D-042 fix), B4 (auth); 579 tests (`clean verify`) |
+| Frontend | Skeleton + F1 (booking domain), F2 + F2b (catalogue pages, carousels), F3 (auth), TMDB footer credit; 155 tests |
+| CI | `.github/workflows/backend.yml`, `frontend.yml` run only when their code paths or `docs/api/**` change (a docs-only push runs nothing). Last green run: `ab3f752` |
 
 **Abandoned design commit.** `88b4ec0` (2026-11-18, "switch seat map to SSE and self-host media on S3", its own D-044/D-045) was pushed, then `main` was reset to `3782493` on 2026-12-07 and the remote followed. It is no longer on any branch. The 2026-12-10 decisions D-044…D-049 are a new design and do **not** include its S3 media storage; ask the owner before reviving any part of it.
 
-**Wave 1:** B1, B3, B4, F1, F2, F3 merged into `main` and pushed; CI green. G1 still needs B2, the D-042 fix, F2b and a Bugbot review. Q10–Q12 are resolved (D-040…D-042); Q13 (empty-selection error code) is for B5b. **Follow-ups before G1:** implement D-042 in the schedule module (hide future showtimes of `ENDED` movies; small integrator fix or a focused fix task owning `BE/schedule/**`). **For B8:** change `MembershipPolicy.confirm` per D-041. **F2b** (home hero + poster-row carousels, D-043, owns `frontend/src/pages/HomePage.tsx` and `frontend/src/features/movies/**`) runs in parallel with B2. **B2 waits** for the owner to approve the 15 seed movies the integrator drafts (D-035: 10 now showing + 5 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
+**Wave 1:** complete. B2, the D-042 fix and F2b were launched in their own worktrees (the worktree-per-task routine in §5 worked) and merged; the seed movies and snack menu are approved (D-052, D-053). The Bugbot review of the whole wave (base `554b543`) found 2 issues, both fixed by the integrator with tests. Bugbot cannot compute a diff against a commit on `main`; use `Diff: natural language` with a per-file change description. Q13 (empty-selection error code) is for B5b. **For B8:** change `MembershipPolicy.confirm` per D-041. **Known ER-26 violation until IX-1:** the public footer and `AccountMenu` link to `/admin`.
 
 **D-031** rate-limit values were proposed by the integrator; the owner may change them.
 
-**Design change 2026-12-10 (D-044…D-048), docs and contract v1.1.0 already updated; code not yet:** staff check-in dropped; one-page booking with the hold on "Book" (seats + snacks in `POST /api/bookings`); checkout confirmations (`ageConfirmed`, `termsAccepted`) + `/terms`; SSE seat events instead of polling; admin (later kiosk) on its own subdomain as a separate build with no public link. **Before launching Wave 2, run IX-1** (`AGENT-EXECUTION-PLAN.md` §5): regenerate `schema.d.ts`, tag `contract-v1.1.0`, split the frontend into `apps/public` and `apps/admin` (F3's `/admin` guard, `routes.test.tsx`, Footer admin link), `SecurityConfig` (drop `/api/staff/**`, public seat-events, admin origin), new ports `SeatEventSource` and `SeatInventory.publishExpired` with fallbacks. Terms text for F5: `TERMS.md` (D-049).
+**Design change 2026-12-10 (D-044…D-048), docs and contract v1.1.0 already updated; code not yet:** staff check-in dropped; one-page booking with the hold on "Book" (seats + snacks in `POST /api/bookings`); checkout confirmations (`ageConfirmed`, `termsAccepted`) + `/terms`; SSE seat events instead of polling; admin (later kiosk) on its own subdomain as a separate build with no public link. **Before launching Wave 2, run IX-1** (`AGENT-EXECUTION-PLAN.md` §5): regenerate `schema.d.ts`, tag `contract-v1.1.0`, split the frontend into `apps/public` and `apps/admin` (F3's `/admin` guard, `routes.test.tsx`, the admin links in the footer and `AccountMenu`), `SecurityConfig` (drop `/api/staff/**`, public seat-events, admin origin), new ports `SeatEventSource` and `SeatInventory.publishExpired` with fallbacks. Terms text for F5: `TERMS.md` (D-049).
 
 ## 3. Sources of truth (read in this order)
 
 1. `.cursor/rules/project-core.mdc` (always applied) and the other `.cursor/rules/*.mdc`
-2. `docs/PROGRESS.md` – status, decision log (D-001…D-051), open questions (Q2…Q13), changelog
+2. `docs/PROGRESS.md` – status, decision log (D-001…D-053), open questions (Q2…Q13), changelog
 3. `docs/AGENT-EXECUTION-PLAN.md` – §1 mechanics, §3 waves, §4 ownership and Flyway ranges, §5 task cards, §6 prompt template and checks, §7 gates, §8 port catalogue, §9 skills per task
 4. `docs/RULES.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/PRD.md`, `docs/api/openapi.yaml`, `shared/fixtures/*.json`
 
@@ -66,6 +66,9 @@ Last updated: 2026-12-10 (Wave 1 in progress; design change D-044…D-048 docume
 
 - **`best-of-n-runner` does not always create a worktree.** In Wave 1 all six agents worked in the main checkout, switching branches and stashing each other's files. From Wave 2: create one worktree per task yourself before launching (`git worktree add ..\cinebot-<id> -b agent/<id>-<slug> main`) and put that absolute path in the prompt ("work only in <path>"). Never touch the main checkout while agents run.
 
+- On OneDrive, `git worktree remove --force` often unregisters the worktree but leaves a folder behind ("Directory not empty"); delete the leftover folder separately.
+- The shell's working directory persists between calls: always pass the main checkout as the working directory for merges, or a merge may run inside a worktree.
+- Stale `target/surefire-reports` inflate the backend test count; use `mvnw clean verify` for gate numbers.
 - The Shell auto-review sometimes blocks `git merge`, `git commit`, `git push`, history rewrites or ref deletions. If the action is approved by the owner, retry the identical command with `request_smart_mode_approval: true` and the exact block reason.
 - Calling `sh` directly on Windows lacks Git's PATH (`sed: command not found`); test hooks with `git hook run commit-msg -- <file>`.
 - CRLF warnings on `docs/*.md` are harmless; `.gitattributes` keeps `mvnw`, `*.sh`, `*.lua` as LF.

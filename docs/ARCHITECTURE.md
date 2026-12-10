@@ -166,7 +166,8 @@ refresh_tokens   id, user_id FK, token_hash UNIQUE, family_id uuid, expires_at,
 
 **Cinema**
 ```
-cinemas          id, name, address, phone, timezone               -- 1 row in v1
+cinemas          id, name, address, phone, timezone,              -- 1 row in v1
+                 opening_hours, map_url, is_seed                  -- V10
 rooms            id, cinema_id FK, name, cleanup_minutes DEFAULT 15, is_active, is_seed
 seats            id, room_id FK, row_label, seat_number, col_index,
                  seat_type CHECK (SINGLE|COUPLE),
@@ -182,9 +183,9 @@ movies               id, slug UNIQUE, original_title, duration_min,
                      status CHECK (NOW_SHOWING|COMING_SOON|ENDED),
                      poster_url, backdrop_url, trailer_youtube_id, is_seed
 movie_translations   movie_id FK, locale, title, synopsis, PK (movie_id, locale)
-genres               id, code UNIQUE
+genres               id, code UNIQUE, is_seed                     -- is_seed: V10
 genre_translations   genre_id FK, locale, name, PK (genre_id, locale)
-movie_genres         movie_id FK, genre_id FK, PK (movie_id, genre_id)
+movie_genres         movie_id FK, genre_id FK, sort_order, PK (movie_id, genre_id)   -- sort_order: V10
 movie_credits        id, movie_id FK, role CHECK (DIRECTOR|CAST), person_name, sort_order
 ```
 
@@ -292,6 +293,12 @@ All keys of one showtime share the hash tag `{st:<showtimeId>}`, so multi-key Lu
 | channel `cb:seat-events:<showtimeId>` | pub/sub | — | `HELD`, `RELEASED`, `SOLD` events, fanned out to SSE clients (§6.9) |
 | `cb:rl:<policy>:<key>` | Bucket4j state | bucket refill time | Rate limits (`ER-14`) |
 | `cb:lock:<environment>:<jobName>` | string | `lockAtMostFor` | ShedLock (the Redis provider inserts the environment) |
+| `cb:cat:movies:<status>:<genre or ->:<locale>` | JSON string | 60 s | Public movie list; unknown genre codes are not cached |
+| `cb:cat:movie:<slug>:<locale>` | JSON string | 60 s | Public movie detail |
+| `cb:cat:snacks:<locale>` | JSON string | 60 s | Snack menu at base prices; the VIP discount is applied per request after the cache |
+| `cb:cat:cinema` | JSON string | 60 s | Cinema info and rooms |
+
+A Redis failure on a `cb:cat:*` read or write is treated as a cache miss; catalogue reads keep working from PostgreSQL.
 
 `ownerKey` is `u:<userId>` for members and `c:<clientId>` for guests (the `X-Client-Id` header, §7.3).
 
