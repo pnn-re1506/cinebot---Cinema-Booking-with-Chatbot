@@ -21,6 +21,13 @@ pnpm install
 pnpm dev                                   # http://localhost:5173, proxies /api to :8080
 ```
 
+If another PostgreSQL already listens on port 5432 (for example a Windows service), publish the container on another port and point the backend at it:
+
+```powershell
+$env:POSTGRES_PORT = "5433"; docker compose up -d
+$env:DB_URL = "jdbc:postgresql://localhost:5433/cinebot"   # same shell, before spring-boot:run
+```
+
 The admin app is still served under `/admin` of the dev server; integrator task IX-1 moves it to its own build and dev server (`pnpm dev:admin`, http://localhost:5174), matching `admin.<domain>` in production (`docs/ARCHITECTURE.md` §11.1).
 
 Details: [`backend/README.md`](backend/README.md), [`frontend/README.md`](frontend/README.md).

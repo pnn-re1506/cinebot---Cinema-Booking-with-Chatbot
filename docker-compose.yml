@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: cinebot
       POSTGRES_PASSWORD: cinebot
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - cinebot-postgres:/var/lib/postgresql/data
 
