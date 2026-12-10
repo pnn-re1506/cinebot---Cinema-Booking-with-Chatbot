@@ -11,22 +11,24 @@ Portfolio demo of a single cinema (5 rooms): browse movies, pick tickets, seats 
 Requirements: JDK 21, Docker Desktop, Node.js 22, pnpm 12.
 
 ```powershell
-docker compose up -d                       # PostgreSQL 16 + Redis 7
+docker compose up -d                       # PostgreSQL 16 + Redis 7 + backend image, http://localhost:8080
 
-cd backend
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"   # http://localhost:8080
-
-cd ..\frontend
+cd frontend
 pnpm install
 pnpm dev                                   # http://localhost:5173, proxies /api to :8080
 ```
 
-If another PostgreSQL already listens on port 5432 (for example a Windows service), publish the container on another port and point the backend at it:
+The three containers restart on their own (`unless-stopped`) and keep their data in named volumes. On first start the backend (profile `local`) applies the Flyway migrations and loads the demo seed: cinema, 5 rooms, 15 movies, snacks, showtime templates and demo accounts (password `Demo1234`); it then generates 7 days of showtimes.
 
-```powershell
-$env:POSTGRES_PORT = "5433"; docker compose up -d
-$env:DB_URL = "jdbc:postgresql://localhost:5433/cinebot"   # same shell, before spring-boot:run
-```
+| Task | Command |
+| --- | --- |
+| Rebuild and restart the backend after code changes | `docker compose up -d --build backend` |
+| Backend logs | `docker compose logs -f backend` |
+| Stop everything (data kept) | `docker compose down` |
+| Wipe the data and start from the seed again | `docker compose down -v` |
+| Run the backend from source instead (hot reload, debugger) | `docker compose stop backend`, then `cd backend; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"` |
+
+If another PostgreSQL already listens on port 5432 (for example a Windows service), put `POSTGRES_PORT=5433` in a root `.env` file (git-ignored, read by Docker Compose). The backend container is not affected; only a backend run from source needs `$env:DB_URL = "jdbc:postgresql://localhost:5433/cinebot"`.
 
 The admin app is still served under `/admin` of the dev server; integrator task IX-1 moves it to its own build and dev server (`pnpm dev:admin`, http://localhost:5174), matching `admin.<domain>` in production (`docs/ARCHITECTURE.md` §11.1).
 

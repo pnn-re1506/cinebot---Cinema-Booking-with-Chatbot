@@ -1,0 +1,8 @@
+target/
+src/test/
+.idea/
+.vscode/
+*.iml
+*.log
+Dockerfile
+.dockerignore
