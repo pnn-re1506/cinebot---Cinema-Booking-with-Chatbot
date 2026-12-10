@@ -1,6 +1,6 @@
 # CineBot – Cinema Booking with Chatbot
 
-Portfolio demo of a single cinema (5 rooms): browse movies, pick seats on a live seat map, pay (VNPay sandbox or Demo Pay), earn points and VIP status, plus an admin site. A booking chatbot and a check-in kiosk are planned for later.
+Portfolio demo of a single cinema (5 rooms): browse movies, pick tickets, seats (live seat map over Server-Sent Events) and snacks on one page, pay (VNPay sandbox or Demo Pay), earn points and VIP status, plus an admin site on its own subdomain (`admin.<domain>`). A booking chatbot and a ticket-printing kiosk are planned for later.
 
 **Stack:** Java 21 + Spring Boot 3.5, PostgreSQL 16, Redis 7 (seat holds) · Vite + React 18 + TypeScript, Tailwind v4, shadcn/ui.
 
@@ -21,6 +21,8 @@ pnpm install
 pnpm dev                                   # http://localhost:5173, proxies /api to :8080
 ```
 
+The admin app is still served under `/admin` of the dev server; integrator task IX-1 moves it to its own build and dev server (`pnpm dev:admin`, http://localhost:5174), matching `admin.<domain>` in production (`docs/ARCHITECTURE.md` §11.1).
+
 Details: [`backend/README.md`](backend/README.md), [`frontend/README.md`](frontend/README.md).
 
 ## Checks
@@ -38,6 +40,7 @@ cd frontend; pnpm lint; pnpm typecheck; pnpm test --run; pnpm build
 | [`docs/RULES.md`](docs/RULES.md) | Business (`BR-*`) and engineering (`ER-*`) rules |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Modules, schema, Redis seat holds, API |
 | [`docs/DESIGN.md`](docs/DESIGN.md) | Design system and screens |
+| [`docs/TERMS.md`](docs/TERMS.md) | Terms page text (VI/EN) |
 | [`docs/api/openapi.yaml`](docs/api/openapi.yaml) | API contract |
 | [`docs/AGENT-EXECUTION-PLAN.md`](docs/AGENT-EXECUTION-PLAN.md) | Parallel build plan |
 | [`docs/PROGRESS.md`](docs/PROGRESS.md) | Status, decisions, open questions |

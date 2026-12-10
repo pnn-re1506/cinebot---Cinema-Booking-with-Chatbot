@@ -2,8 +2,8 @@
 
 | Item | Value |
 | --- | --- |
-| Status | v1.1 – target architecture with Redis seat holds (implementation not started) |
-| Last updated | 2026-11-11 |
+| Status | v1.2 – Redis seat holds, SSE seat events, one app per subdomain, no staff check-in (D-044…D-048) |
+| Last updated | 2026-12-10 |
 | Related | `PRD.md` (scope), `RULES.md` (BR/ER rules), `DESIGN.md` (UI), `PROGRESS.md` (status) |
 
 ---
@@ -43,16 +43,18 @@
 
 ```mermaid
 flowchart LR
-    Customer((Customer)) --> SPA
-    Admin((Admin)) --> SPA
-    Staff((Staff - planned)) -.-> SPA
-    KioskDev((Kiosk device - planned)) -.-> SPA
+    Customer((Customer)) --> PUB
+    Admin((Admin)) --> ADM
+    KioskDev((Kiosk device - planned)) -.-> KIO
 
-    subgraph Frontend [React SPA]
-        SPA[Public site + Admin<br/>+ Chat widget planned<br/>+ Kiosk/Staff routes planned]
+    subgraph Frontend [React apps - one build per subdomain]
+        PUB[Public app<br/>domain<br/>+ chat widget planned]
+        ADM[Admin app<br/>admin.domain]
+        KIO[Kiosk app - planned<br/>kiosk.domain]
     end
 
-    SPA -- "HTTPS /api (same origin via proxy)" --> API
+    PUB & ADM -- "HTTPS /api (same origin via proxy)<br/>+ SSE seat events" --> API
+    KIO -.-> API
 
     subgraph Backend [Spring Boot modular monolith]
         API[REST controllers] --> SVC[Application services]
@@ -81,15 +83,16 @@ com.cinebot
 ├── cinema        cinema, rooms, seats, layout generator
 ├── schedule      showtimes, templates, rolling generator, simulated occupancy
 ├── pricing       pricing policies, PriceCalculator
-├── booking       SeatInventory (Redis + Lua), holds, OrphanSeatRule, snacks, customer info, lookup, hold expiry
+├── booking       SeatInventory (Redis + Lua), holds, OrphanSeatRule, snacks, customer info, lookup, hold expiry,
+│                 seat-event stream (SSE)
 ├── payment       PaymentGateway (VNPay, Mock), IPN, reconciliation
-├── ticket        ticket issuing, QR tokens            (check-in added later)
+├── ticket        ticket issuing, QR tokens
 ├── membership    point ledger, VIP evaluation
 ├── notification  email outbox, templates
 ├── admin         admin-only controllers, dashboard queries, audit log
 ├── demo          seed loader, nightly reset
 ├── chat          (planned)  intent router, tools, FAQ retrieval, LLM gateway, budget
-└── kiosk         (planned)  device auth, lookup, printing; checkin (staff)
+└── kiosk         (planned)  device auth, lookup, printing
 ```
 
 ### 4.2 Layers inside a module
@@ -154,7 +157,7 @@ Conventions: `BIGSERIAL` ids (bookings use `UUID`), `created_at` / `updated_at t
 **Identity**
 ```
 users            id, email UNIQUE, password_hash, full_name, phone,
-                 role CHECK (CUSTOMER|STAFF|ADMIN),         -- STAFF reserved for check-in
+                 role CHECK (CUSTOMER|STAFF|ADMIN),         -- STAFF unused since D-044 (kept: V1 is frozen)
                  preferred_locale, vip_since, vip_until, is_seed, created_at
                  -- vip_since = current VIP period start (NULL after a lapse); vip_until kept as history (BR-18)
 refresh_tokens   id, user_id FK, token_hash UNIQUE, family_id uuid, expires_at,
@@ -230,7 +233,7 @@ payments         id, booking_id FK, provider CHECK (VNPAY|MOCK), txn_ref UNIQUE,
                  provider_txn_no, raw_response jsonb, created_at, completed_at
 tickets          id, booking_id FK, seat_id FK, ticket_type, admits smallint,
                  qr_token UNIQUE, status CHECK (VALID|CHECKED_IN|VOID),
-                 checked_in_at NULL                                       -- used by check-in later
+                 checked_in_at NULL               -- CHECKED_IN / checked_in_at never written (D-044; V1 is frozen)
 ```
 
 **Membership and operations**
@@ -286,7 +289,7 @@ All keys of one showtime share the hash tag `{st:<showtimeId>}`, so multi-key Lu
 | `cb:{st:42}:sold` | set of seatIds | showtime end + 1 day | Mirror of `sold_seats` |
 | `cb:{st:42}:sold:ready` | string | showtime end + 1 day | Mirror has been loaded |
 | `cb:holdowner:<ownerKey>` | string `<showtimeId>:<bookingId>` | hold TTL | One active hold per owner (`BR-10`) |
-| channel `cb:seat-events:<showtimeId>` | pub/sub | — | `HELD`, `RELEASED`, `SOLD` events |
+| channel `cb:seat-events:<showtimeId>` | pub/sub | — | `HELD`, `RELEASED`, `SOLD` events, fanned out to SSE clients (§6.9) |
 | `cb:rl:<policy>:<key>` | Bucket4j state | bucket refill time | Rate limits (`ER-14`) |
 | `cb:lock:<environment>:<jobName>` | string | `lockAtMostFor` | ShedLock (the Redis provider inserts the environment) |
 
@@ -303,14 +306,19 @@ All keys of one showtime share the hash tag `{st:<showtimeId>}`, so multi-key Lu
 | `extend_hold.lua` | booking set, seat keys | All seats still owned → `PEXPIRE` all to the new TTL; otherwise no change | `OK` / `LOST` |
 | `claim_for_sale.lua` | seat keys, sold, booking set | Each seat must be neither sold nor held by another booking. Owned **or free again** seats are (re)set as owned with a 5 min TTL. | `OK` / `TAKEN` + seat ids |
 | `mark_sold.lua` | sold, seat keys, booking set, rowvers | `SADD sold`, delete own hold keys and the set, `INCR` versions, `PUBLISH SOLD` | `OK` |
+| `publish_expired.lua` | sold, seat keys | For the seats of an expired booking: keep those that are neither sold nor held by anyone (the TTL already freed them), then `PUBLISH RELEASED` for those seats only. Seats re-held by another booking meanwhile are skipped, so clients never see them as free. | seat ids published |
+
+Every `PUBLISH` payload is `{"type":"HELD|RELEASED|SOLD","seatIds":[…]}`. It never contains booking ids or owners (`ER-10b`).
 
 Scripts are loaded once (`EVALSHA`, with a fallback to `EVAL` on `NOSCRIPT`). Every script has an integration test.
 
 ### 6.4 Creating a hold (`BookingService.createHold`)
 
+Called when the customer clicks "Book" on the booking page (`BR-09`). The request carries the seats **and** the snack lines.
+
 ```
 1. Validate (Java): showtime SCHEDULED and not started (BR-24); seats exist in the room and are active;
-   counts match seat types and size (BR-05, BR-07).
+   counts match seat types and size (BR-05, BR-07); snack lines valid and active (BR-19a).
 2. Release the owner's previous hold if any (BR-10).
 3. ensureSoldMirrorLoaded(showtimeId): if `sold:ready` is missing, read sold_seats from PG → load_sold.lua.
 4. Up to 3 attempts:
@@ -320,7 +328,8 @@ Scripts are loaded once (`EVALSHA`, with a fallback to `EVAL` on `NOSCRIPT`). Ev
      r = commit_hold.lua(expected row versions, seatIds, bookingId, ttl = hold_expires_at − now)
      OK → continue;  VERSION_CHANGED → next attempt;  SEAT_SOLD / SEAT_HELD → 409 SEAT_UNAVAILABLE
    Three version conflicts → 409 SEAT_UNAVAILABLE (client refreshes the map).
-5. PostgreSQL tx: insert booking HOLDING, booking_seats with price snapshot (BR-04, BR-19), hold_expires_at.
+5. PostgreSQL tx: insert booking HOLDING, booking_seats with price snapshot (BR-04), booking_snacks with the
+   VIP discount snapshot (BR-19), hold_expires_at.
    On failure → release_hold.lua (compensation) and rethrow.
 6. SET cb:holdowner:<owner> PX ttl.
 ```
@@ -330,7 +339,7 @@ Scripts are loaded once (`EVALSHA`, with a fallback to `EVAL` on `NOSCRIPT`). Ev
 ### 6.5 Payment start and expiry
 
 - **Payment start:** `extend_hold.lua` sets the TTL to `hold_expires_at + 2 min` grace (`BR-11`). `LOST` → `410 HOLD_EXPIRED` and no payment is created. Redis unavailable → `503 SEAT_SERVICE_UNAVAILABLE` (the customer must not pay for seats that may not be protected).
-- **Expiry:** Redis TTL frees the seats with no job. `HoldExpiryJob` (every 30 s, PG only) moves `HOLDING` bookings past `hold_expires_at`, and `PENDING_PAYMENT` bookings past `hold_expires_at + 2 min`, to `EXPIRED`.
+- **Expiry:** Redis TTL frees the seats with no job. A TTL expiry publishes nothing, so `HoldExpiryJob` (every 30 s) moves `HOLDING` bookings past `hold_expires_at`, and `PENDING_PAYMENT` bookings past `hold_expires_at + 2 min`, to `EXPIRED`, then calls `SeatInventory.publishExpired` (`publish_expired.lua`) so open seat maps show the seats as free within about 30 s. Correctness never depends on this event (§6.9).
 - **Release:** `DELETE /api/bookings/{id}` → `release_hold.lua` + booking `RELEASED`.
 
 ### 6.6 Confirming after payment (`BookingService.confirmPaid`)
@@ -355,7 +364,7 @@ Skipping step 2 during a Redis outage is safe. Without Redis nobody can create n
 
 | Failure | Effect | Handling |
 | --- | --- | --- |
-| Redis unavailable | Holds cannot be created | Catalogue still works. Seat map returns sold seats from PG plus `inventoryAvailable=false`, and the UI disables "Continue". `POST /bookings` → `503 SEAT_SERVICE_UNAVAILABLE`. Confirmation uses the PG primary key only. |
+| Redis unavailable | Holds cannot be created; no seat events | Catalogue still works. Seat map returns sold seats from PG plus `inventoryAvailable=false`, and the UI disables "Book". `POST /bookings` → `503 SEAT_SERVICE_UNAVAILABLE`. Open SSE streams receive an `inventory` event with `available=false` (§6.9). Confirmation uses the PG primary key only. |
 | Redis restarted without data | Unpaid holds lost; mirror lost | Payment start → `HOLD_EXPIRED`. Mirror reloads from PG (`sold:ready` missing). No double sale. |
 | `mark_sold.lua` fails after commit | Mirror misses seats | Hold keys still block the seats for ≤ 5 min. `SoldSetReconcileJob` (every 1 min, upcoming showtimes) compares `SCARD` with the PG count and deletes `sold` + `ready` on mismatch, forcing a reload. The PG primary key backstops any gap. |
 | Duplicate / concurrent IPN | — | Payment row lock + `SUCCEEDED` check |
@@ -363,10 +372,46 @@ Skipping step 2 during a Redis outage is safe. Without Redis nobody can create n
 
 Production Redis should enable AOF persistence (`appendonly yes`, `appendfsync everysec`) where the host allows it.
 
-### 6.9 Seat map freshness
+### 6.9 Seat map freshness (Server-Sent Events)
 
-- v1: clients poll the seat map every 5 s while it is visible, and always after a `409`.
-- Planned: SSE `GET /api/showtimes/{id}/seat-events`, fed by the Redis pub/sub channel that the Lua scripts **already publish to in v1**. This works across multiple backend instances (§10.1).
+Clients **do not poll**. An open seat map subscribes to `GET /api/showtimes/{id}/seat-events` (`text/event-stream`, public, `ER-10b`, D-047).
+
+```mermaid
+sequenceDiagram
+    participant B as Browser (seat map)
+    participant API as Backend instance
+    participant RD as Redis
+    B->>API: GET /showtimes/42/seat-events (EventSource)
+    API-->>B: event: ready
+    B->>API: GET /showtimes/42/seat-map (full snapshot)
+    Note over RD: commit_hold / release_hold / mark_sold / publish_expired
+    RD-->>API: PUBLISH cb:seat-events:42 {type, seatIds}
+    API-->>B: event: seats {type, seatIds}
+    Note over B: apply in place; reconnect → reload the full map
+```
+
+**Server**
+- Each backend instance holds **one** Redis pattern subscription `cb:seat-events:*` (Lettuce pub/sub connection) and fans the messages out to its local `SseEmitter`s, grouped by showtime id. This works with any number of instances because every instance receives every event.
+- Event types sent to the browser:
+
+| SSE `event` | `data` | When |
+| --- | --- | --- |
+| `ready` | `{"showtimeId":42}` | Right after the stream opens; the client then loads the full seat map |
+| `seats` | `{"type":"HELD"\|"RELEASED"\|"SOLD","seatIds":[57,58]}` | A hold, release, expiry or sale (Lua `PUBLISH`, §6.3) |
+| `inventory` | `{"available":false}` / `{"available":true}` | Redis connection lost / restored (`inventoryAvailable`, §6.8) |
+| *(comment)* `: ping` | — | Heartbeat every 15 s, so proxies keep the connection open |
+
+- The stream sends `retry: 3000`. An emitter closes after 30 minutes; the browser reconnects automatically. Streams are capped per client IP (`ER-14`). Heartbeat, timeout and cap are operational settings in `cinebot.sse.*`.
+- `HELD` comes from `commit_hold.lua`; `RELEASED` from `release_hold.lua` (customer goes back) and `publish_expired.lua` (hold expiry, §6.5); `SOLD` from `mark_sold.lua`.
+- Admin refunds and the nightly demo reset publish no event (they force a sold-mirror reload instead). Open maps show those seats as free after their next reconnect or reload; this rare delay is accepted.
+- Payloads never contain booking ids. The browser does not need them: its own hold does not exist yet while it is on the booking page (`BR-09`).
+
+**Client**
+- `EventSource` on mount; on every `ready` (first connect **and** each reconnect) it refetches the full seat map, so missed events never leave a stale map. After a `409 SEAT_UNAVAILABLE` it also refetches.
+- `seats` events update the cached seat map in place (TanStack Query cache). A selected seat that becomes `HELD`/`SOLD` is deselected with a toast (`DESIGN.md` §6.3).
+- The stream closes when the page is hidden for more than 60 s and reopens (with a full reload) when it becomes visible again.
+
+**Proxy requirement:** the reverse proxy in front of `/api` must stream `text/event-stream` without buffering (SSE proxy check, §14). The response sets `Cache-Control: no-cache` and `X-Accel-Buffering: no`.
 
 ## 7. Authentication and Authorization
 
@@ -375,7 +420,7 @@ Production Redis should enable AOF persistence (`appendonly yes`, `appendfsync e
 | Token | Lifetime | Client storage | Server storage |
 | --- | --- | --- | --- |
 | Access (JWT HS256, claims `sub`, `role`, `exp`, `jti`) | 15 min | Memory only | None |
-| Refresh (opaque, 256-bit) | 7 days | Cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/auth` | SHA-256 hash in `refresh_tokens` |
+| Refresh (opaque, 256-bit) | 7 days | Host-only cookie `HttpOnly; Secure; SameSite=Strict; Path=/api/auth` (no `Domain`, so the public and admin sites keep separate sessions) | SHA-256 hash in `refresh_tokens` |
 
 ### 7.2 Refresh rotation with reuse detection
 
@@ -391,8 +436,8 @@ flowchart TD
 
 - Login creates a new family. Logout revokes the family.
 - The frontend runs a single-flight refresh (one refresh call shared by concurrent requests) and calls `/refresh` once on application start.
-- CSRF: the cookie is scoped to `/api/auth`, and those endpoints require the `X-Requested-With` header plus an allow-listed `Origin`.
-- **Same-site requirement:** the frontend must reach the API on the same site (Vercel rewrite `/api/*` or one custom domain). Otherwise browsers block the cookie as third-party.
+- CSRF: the cookie is scoped to `/api/auth`, and those endpoints require the `X-Requested-With` header plus an allow-listed `Origin` (`APP_PUBLIC_URL`, `ADMIN_PUBLIC_URL`, later `KIOSK_PUBLIC_URL`).
+- **Same-site requirement:** each app (`<domain>`, `admin.<domain>`) reaches the API through `/api/*` on its own host (proxied by Caddy, §14), so every request is same-origin for the browser and the cookie stays first-party. Otherwise browsers block the cookie as third-party.
 
 ### 7.3 Booking access (guest and member)
 
@@ -402,14 +447,15 @@ flowchart TD
 
 ### 7.4 Authorization matrix
 
-| Endpoint group | Public | Booking token | CUSTOMER | STAFF (planned) | ADMIN | KIOSK device (planned) |
-| --- | --- | --- | --- | --- | --- | --- |
-| Catalogue, showtimes, seat map, snacks | ✅ | | | | | |
-| Booking-scoped calls | | ✅ | ✅ own | | ✅ | |
-| `/api/me/**` | | | ✅ | | | |
-| `/api/admin/**` | | | | | ✅ | |
-| `/api/staff/**` | | | | ✅ | ✅ | |
-| `/api/kiosk/**` | | | | | | ✅ |
+| Endpoint group | Public | Booking token | CUSTOMER | ADMIN | KIOSK device (planned) |
+| --- | --- | --- | --- | --- | --- |
+| Catalogue, showtimes, seat map, seat events (SSE), snacks | ✅ | | | | |
+| Booking-scoped calls | | ✅ | ✅ own | ✅ | |
+| `/api/me/**` | | | ✅ | | |
+| `/api/admin/**` | | | | ✅ | |
+| `/api/kiosk/**` | | | | | ✅ |
+
+There is no `/api/staff/**` group any more (D-044). The `STAFF` role value has no permissions. Serving the admin app on its own subdomain hides it from customers but is **not** an access control: the matrix above is enforced for every request (`ER-26`).
 
 ## 8. Key Flows and Jobs
 
@@ -422,12 +468,14 @@ sequenceDiagram
     participant RD as Redis
     participant DB as PostgreSQL
     participant VNP as VNPay Sandbox
-    U->>API: POST /bookings (showtimeId, counts, seatIds)
-    API->>RD: snapshot rows, then commit_hold (row versions)
-    API->>DB: insert booking HOLDING + price snapshot
+    U->>API: GET /showtimes/{id}/seat-events (SSE) + GET seat-map
+    Note over U: one page: ticket counts, seats, snacks
+    U->>API: POST /bookings (showtimeId, counts, seatIds, snacks) on "Book"
+    API->>RD: snapshot rows, then commit_hold (row versions, PUBLISH HELD)
+    API->>DB: insert booking HOLDING + seat and snack price snapshot
     API-->>U: bookingId, bookingToken, holdExpiresAt
-    U->>API: PUT /bookings/{id}/snacks, PUT /customer (guest)
-    U->>API: POST /bookings/{id}/payments VNPAY
+    U->>API: PUT /bookings/{id}/customer (guest)
+    U->>API: POST /bookings/{id}/payments VNPAY + both confirmations (BR-20a)
     API->>RD: extend_hold (+2 min grace)
     API->>DB: payment INITIATED, booking PENDING_PAYMENT
     API-->>U: signed redirect URL (expires at hold expiry)
@@ -445,8 +493,8 @@ sequenceDiagram
 
 ```mermaid
 stateDiagram-v2
-    [*] --> HOLDING: seats confirmed
-    HOLDING --> RELEASED: customer goes back
+    [*] --> HOLDING: customer clicks Book
+    HOLDING --> RELEASED: customer goes back to the booking page
     HOLDING --> PENDING_PAYMENT: payment started
     PENDING_PAYMENT --> HOLDING: payment failed
     PENDING_PAYMENT --> CONFIRMED: payment succeeded
@@ -477,7 +525,7 @@ public interface PaymentGateway {
 
 | Job | Schedule (cinema time) | Purpose |
 | --- | --- | --- |
-| `HoldExpiryJob` | every 30 s | Move expired bookings to `EXPIRED` in PG (Redis TTL already freed the seats) (`BR-11`) |
+| `HoldExpiryJob` | every 30 s | Move expired bookings to `EXPIRED` in PG (Redis TTL already freed the seats) and publish `RELEASED` via `publish_expired.lua` (`BR-11`, §6.9) |
 | `SoldSetReconcileJob` | every 1 min | Compare the Redis sold mirror with `sold_seats` for upcoming showtimes; force a reload on mismatch (§6.8) |
 | `PaymentReconciliationJob` | every 1 min | Resolve pending VNPay payments |
 | `EmailOutboxJob` | every 30 s | Send emails with retry/backoff |
@@ -498,15 +546,16 @@ GET  /api/movies/{slug}
 GET  /api/movies/{slug}/showtimes?from=&days=
 GET  /api/showtimes/{id}
 GET  /api/showtimes/{id}/seat-map
+GET  /api/showtimes/{id}/seat-events      text/event-stream (§6.9)
 GET  /api/snacks
 GET  /api/cinema
 ```
 
 **Booking** (booking token or owner)
 ```
-POST   /api/bookings
+POST   /api/bookings                      seats + snack lines in one request (BR-09)
 GET    /api/bookings/{id}
-PUT    /api/bookings/{id}/snacks
+PUT    /api/bookings/{id}/snacks          replace snacks while HOLDING (not used by the web v1 flow; kept for chat)
 PUT    /api/bookings/{id}/customer
 DELETE /api/bookings/{id}
 POST   /api/bookings/{id}/payments
@@ -574,11 +623,11 @@ v1 deliberately includes the following hooks so the chatbot and the kiosk can be
 | `bookings.channel` | Chat (`CHAT`), kiosk walk-up sales (`KIOSK`) |
 | Booking token (§7.3) | Chat → checkout handoff, kiosk acting on a booking |
 | `SeatInventory` interface (Redis) | Chat `get_seat_map` / `suggest_seats`, kiosk walk-up sales |
-| Redis pub/sub channel `cb:seat-events:<showtimeId>` (published by the Lua scripts) | SSE seat stream for chat and seat map, multi-instance |
+| SSE seat stream `/api/showtimes/{id}/seat-events` (v1, fed by Redis pub/sub) | Live seat map inside the chat widget and the kiosk, multi-instance |
+| One frontend app per subdomain (`ER-26`, §11.1) | Kiosk app on `kiosk.<domain>` |
 | Redis already deployed (rate limits, caches) | Chat answer cache, LLM budget counters, chat session memory, kiosk lookup rate limits |
 | Error codes instead of messages (`ER-05`) | Chat phrases errors conversationally; kiosk shows short messages |
-| `tickets.qr_token`, `tickets.status`, `tickets.checked_in_at`, `admits` | Check-in |
-| `users.role` already allows `STAFF` | Staff check-in |
+| `tickets.qr_token`, `admits` | Kiosk lookup by QR, one printed ticket per seat |
 | Presentational booking components (`ER-17`) | Chat widgets, kiosk screens |
 | `OrphanSeatRule` as a pure domain class | Seat suggestion algorithm |
 
@@ -626,56 +675,76 @@ Holds and payment are **not** LLM tools. They are triggered by widget buttons th
 
 **LLM gateway.** `LlmClient` interface (provider-agnostic), with the system prompt in resources, prompt caching, `max_tokens` limits, and the last N turns plus a summary as context.
 
-### 10.2 Kiosk and staff check-in modules (planned)
+### 10.2 Kiosk module (planned)
+
+Staff check-in was dropped (D-044); the kiosk only looks up bookings and prints tickets.
 
 **New tables (future migration):**
 ```
 kiosk_devices    id, name, token_hash UNIQUE, active, last_seen_at, created_by
-ticket_events    id, ticket_id FK, type (PRINTED|REPRINTED|CHECKED_IN|CHECKIN_REJECTED|VOIDED),
-                 actor_type (KIOSK|STAFF|ADMIN), actor_id, reason, created_at
+ticket_events    id, ticket_id FK, type (PRINTED|REPRINTED|VOIDED),
+                 actor_type (KIOSK|ADMIN), actor_id, reason, created_at
 ```
 
 **Endpoints:**
 ```
 POST /api/kiosk/lookup                      {code | qrToken, phoneLast4}   (device token)
 POST /api/kiosk/bookings/{code}/print       -> printable ticket data, logs PRINTED/REPRINTED
-POST /api/staff/checkin                     {qrToken | code}               (STAFF)
-GET  /api/staff/showtimes/{id}/attendance
 ```
 
-**Check-in transaction:** `SELECT ticket FOR UPDATE` → validate `BR-K-05` → set `status = CHECKED_IN`, `checked_in_at`, insert a `ticket_events` row. A re-scan inserts `CHECKIN_REJECTED` and returns the original check-in time.
-
-**Frontend:** separate lazy-loaded route trees `/kiosk/*` (full-screen layout, no navigation) and `/staff/*` (mobile-first scanner). Both reuse `features/booking` and `features/checkout` ticket components (`DESIGN.md` §11).
+**Frontend:** a separate kiosk app served on `kiosk.<domain>` (§11.1): full-screen layout, no navigation. It reuses `features/booking` and `features/checkout` ticket components (`DESIGN.md` §11).
 
 ## 11. Frontend Architecture
 
 ```
 src/
-  app/               router, providers (QueryClient, i18n, auth), layouts (Public, Admin; later Kiosk, Staff)
-  pages/             route components (thin: compose features, read params)
+  apps/
+    public/          index.html, main.tsx, router.tsx, PublicLayout      → <domain>
+    admin/           index.html, main.tsx, router.tsx, AdminLayout       → admin.<domain>
+    kiosk/           (planned) index.html, main.tsx, router.tsx          → kiosk.<domain>
+  app/               shared providers (QueryClient, i18n, auth), ProtectedRoute
+  pages/             route components (thin: compose features, read params); pages/admin/* only imported by apps/admin
   features/          movies, showtimes, booking, checkout, auth, membership, admin/*; later chat, kiosk
   components/ui/     shadcn components (from the prototype)
   components/layout/ Nav, Footer, LanguageSwitcher, AdminSidebar
-  lib/               api client (axios + refresh interceptor + booking-token header), money, dates, errors→i18n
+  lib/               api client (axios + refresh interceptor + booking-token header), seat-event stream, money, dates, errors→i18n
   i18n/              locales/{vi,en}/<namespace>.json   (common, errors, catalog, booking, checkout, account, admin…)
   mocks/             MSW handlers per feature (built from the contract)
   styles/            theme.css (design tokens), fonts.css, tailwind.css
 ```
 
+### 11.1 One app per subdomain (`ER-26`, D-048)
+
+| App | Host | Routes | Contains |
+| --- | --- | --- | --- |
+| Public | `<domain>` (and `www.`) | `DESIGN.md` §7.1 public tree | Catalogue, booking, checkout, account. **No** admin or kiosk routes, imports, translations or links. |
+| Admin | `admin.<domain>` | `/login`, `/`, `/movies`, … (no `/admin` prefix) | Admin pages only; customer pages are not included. |
+| Kiosk (planned) | `kiosk.<domain>` | `/`, … | Kiosk screens only. |
+
+- **Build:** one Vite project and one `vite.config.ts`. The app is chosen by mode: `vite --mode admin`, `vite build --mode admin`. Each mode uses `src/apps/<app>/` as root and writes `dist/<app>/`. Scripts: `dev` / `build` (all apps), `dev:admin`, `build:public`, `build:admin`. Local dev servers: public `:5173`, admin `:5174`, both proxying `/api` to `:8080`.
+- **Isolation check:** CI fails if `dist/public/**` contains an admin marker (the admin route paths or the `admin-*` i18n namespaces). The same check applies to the kiosk app later.
+- **Sessions:** each app has its own host-only refresh cookie (§7.1), so an admin login never logs a customer in on the public site, and vice versa.
+- **Admin hardening (not security, only hygiene):** `robots.txt` `Disallow: /`, `<meta name="robots" content="noindex">`, and no link from the public app. The demo admin URL is published only in the README.
+- **Hosting:** the reverse proxy on the VPS serves each app's `dist/<app>` on its own host and proxies that host's `/api/*` to the backend (§14).
+
+### 11.2 Client conventions
+
 - **API client:** attaches `Authorization`, `Accept-Language`, `X-Booking-Token` (when the URL is booking-scoped), `X-Client-Id` (persistent UUID from `localStorage`) and `X-Requested-With`. On 401 it performs one shared refresh and retries once.
 - **Types:** generated from `docs/api/openapi.yaml` with `openapi-typescript` into `src/lib/api/schema.d.ts`. Hand-written API types are not allowed.
 - **Mocks:** MSW handlers per feature (`src/mocks/handlers/<feature>.ts`) built from the contract examples, so frontend work can proceed before the backend endpoint exists.
-- **Booking store (Zustand, persisted in `sessionStorage`):** `showtimeId`, counts, selected seats, `bookingId`, `bookingToken`, `holdExpiresAt`. It survives reloads and language switches (`FR-I18N-03`).
-- **Code splitting:** admin, and later kiosk, staff and chat widget, are lazy-loaded so the public bundle stays small.
+- **Booking store (Zustand, persisted in `sessionStorage`):** `showtimeId`, counts, selected seats, snack lines, `bookingId`, `bookingToken`, `holdExpiresAt`. It survives reloads and language switches (`FR-I18N-03`), and restores the selection when the customer goes back from checkout (`BR-10`).
+- **Seat events:** `lib/seatEvents.ts` wraps `EventSource` for `/api/showtimes/{id}/seat-events` and patches the seat-map query cache (§6.9). Components stay presentational (`ER-17`).
+- **Code splitting:** admin and kiosk are separate builds (§11.1); inside the public app the chat widget (later) and heavy pages are lazy-loaded.
 
 ## 12. Configuration
 
 | Variable | Purpose |
 | --- | --- |
 | `DB_URL`, `DB_USER`, `DB_PASSWORD` | PostgreSQL |
-| `REDIS_URL` | Redis (`redis://` locally, `rediss://` for TLS hosts such as Upstash) |
+| `REDIS_URL` | Redis (`redis://localhost:6379` locally, `redis://redis:6379` inside the VPS Compose network) |
 | `JWT_SECRET` | HS256 key (≥ 256 bits) |
-| `APP_PUBLIC_URL`, `API_PUBLIC_URL` | Redirect and return URLs, CORS |
+| `APP_PUBLIC_URL`, `API_PUBLIC_URL` | Redirect and return URLs, CORS / `Origin` allow-list |
+| `ADMIN_PUBLIC_URL`, *(planned)* `KIOSK_PUBLIC_URL` | Admin and kiosk app origins (`Origin` allow-list, §7.2) |
 | `VNPAY_TMN_CODE`, `VNPAY_HASH_SECRET`, `VNPAY_PAY_URL`, `VNPAY_QUERY_URL` | Sandbox credentials |
 | `PAYMENT_PROVIDERS_ENABLED` | e.g. `VNPAY,MOCK` |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP |
@@ -685,35 +754,54 @@ src/
 
 Business values (prices, hold minutes, VIP threshold…) live in `pricing_policies`, not in environment variables, so admin can change them (`[Config]` in `RULES.md`).
 
-Profiles: `local` (Docker Compose PostgreSQL + Redis, Mock payment by default), `test` (Testcontainers PostgreSQL + Redis), `demo`, `prod`. The committed `local` profile is a second document inside `application.yml`; `application-local.yml` stays git-ignored for personal overrides. Rate-limit capacities are operational settings in `cinebot.rate-limits.*` (D-031), not business values.
+Profiles: `local` (Docker Compose PostgreSQL + Redis, Mock payment by default), `test` (Testcontainers PostgreSQL + Redis), `demo`, `prod`. The committed `local` profile is a second document inside `application.yml`; `application-local.yml` stays git-ignored for personal overrides. Rate-limit capacities are operational settings in `cinebot.rate-limits.*` (D-031), not business values. SSE settings live in `cinebot.sse.*` (heartbeat 15 s, emitter timeout 30 min, max streams per IP; D-047).
 
 ## 13. Testing Strategy
 
 | Level | Scope |
 | --- | --- |
 | Domain unit tests | `OrphanSeatRule` (shared fixture `orphan-rule-cases.json`, `ER-20`), `PriceCalculator`, VIP evaluation, VNPay signing |
-| Redis integration (Testcontainers `redis:7`) | Every Lua script; concurrent holds (20 threads, 1 winner); neighbouring-seat race (A3/A5); version-conflict retry; TTL expiry frees seats; release deletes only own keys; sold-mirror load and reconcile |
+| Redis integration (Testcontainers `redis:7`) | Every Lua script; concurrent holds (20 threads, 1 winner); neighbouring-seat race (A3/A5); version-conflict retry; TTL expiry frees seats; release deletes only own keys; sold-mirror load and reconcile; `publish_expired` skips re-held seats |
+| Seat events | Hold, release, expiry and sale each reach an SSE client of the same showtime (and not of another one); payloads contain no booking ids; Redis down → `inventory` event; per-IP stream cap |
 | Cross-store integration (Testcontainers PG + Redis) | Duplicate IPN; late IPN (both branches); Redis stopped → `503` on hold, confirmation still correct via PG primary key; `mark_sold` failure repaired by the reconcile job |
 | Other integration | Overlap constraint, rolling generator idempotency, refresh-token reuse |
 | Web layer (MockMvc) | Auth rules, booking token, admin role, error code mapping |
-| Frontend (Vitest) | Orphan rule with the same fixture, price display, booking store, API error mapping |
-| E2E (optional, Playwright) | Guest booking with Demo Pay; member checkout skips step 1 |
+| Frontend (Vitest) | Orphan rule with the same fixture, price display, booking store, API error mapping, seat-event handling (reload on `ready`, in-place updates, deselect on conflict) |
+| Build | `dist/public` contains no admin code (§11.1) |
+| E2E (optional, Playwright) | Guest booking with Demo Pay; member checkout skips step 1; seat booked in one browser appears held in another |
 
 ## 14. Deployment
 
+Everything runs on **one self-hosted VPS** (D-050) with Docker Compose. Only email and the payment sandbox are external.
+
 ```mermaid
 flowchart LR
-    B[Browser] --> V[Vercel / Netlify<br/>static SPA]
-    V -- "rewrite /api/*" --> A[Backend container<br/>Railway / Fly.io / Render]
-    A --> P[(Neon / Supabase<br/>PostgreSQL)]
-    A --> R[(Upstash / host Redis<br/>TLS, persistence on)]
+    B[Browser] --> C
+    B2[Admin browser] --> C
+    subgraph VPS [VPS – Docker Compose]
+        C[Caddy :443<br/>domain → dist/public<br/>admin.domain → dist/admin<br/>/api/* → backend]
+        C -- "/api/* (streams SSE)" --> A[Backend container<br/>JRE 21, :8080 internal]
+        A --> P[(PostgreSQL 16<br/>volume, internal only)]
+        A --> R[(Redis 7<br/>AOF, noeviction, internal only)]
+    end
     A --> M[SMTP Brevo / Resend]
     A <--> N[VNPay sandbox]
 ```
 
-- The backend is built as a Docker image (multi-stage Maven → JRE 21) and checked with `/actuator/health`.
-- Prefer hosting that does not sleep. If the host sleeps, the lazy guard (§8.4) keeps data correct, but the first request will be slow.
-- VNPay sandbox IPN URL: `https://<frontend-domain>/api/payments/vnpay/ipn`.
+- **Reverse proxy: Caddy** (proposed). It obtains and renews the TLS certificates for `<domain>` and `admin.<domain>`, serves each app's static files with SPA fallback to `index.html`, and proxies `/api/*` of both hosts to the backend, so every API call is same-origin (§7.2). Caddy streams `text/event-stream` without extra settings. If nginx is used instead it needs `proxy_buffering off` (or the `X-Accel-Buffering: no` header the backend already sends), `proxy_http_version 1.1` and a `proxy_read_timeout` longer than the 15 s heartbeat.
+- **Only the proxy is public.** The firewall opens 22 (SSH, key-only), 80 and 443. The backend, PostgreSQL and Redis listen on the Compose network only and are never published on a host port. `REDIS_URL` is plain `redis://redis:6379` inside that network.
+- The backend is built as a Docker image (multi-stage Maven → JRE 21) and checked with `/actuator/health` (Compose healthcheck, restart `unless-stopped`).
+- **Persistence and backups.** PostgreSQL and Redis data live in named volumes; Redis runs with `--appendonly yes --maxmemory-policy noeviction`. A nightly `pg_dump` (after the 03:00 demo reset) is kept for 7 days and copied off the VPS. Seed content is restored by the reset anyway (`BR-26`), so a lost database costs at most the members' accounts and the last 7 days of bookings.
+- **Secrets** live in a `.env` file on the VPS (mode 600, never committed, `ER-13`), listing the variables of §12.
+- The VPS does not sleep, so scheduled jobs run on time; the lazy guard (§8.4) stays as a safety net after downtime.
+- VNPay sandbox IPN URL: `https://<domain>/api/payments/vnpay/ipn`.
+- One custom domain with `A` records for `<domain>`, `admin.<domain>` and later `kiosk.<domain>`, all pointing at the VPS. Choosing the domain is open question Q7.
+- The proxy must stream `text/event-stream` without buffering or a short timeout (§6.9). The backend streams correctly on its own; the risk is any proxy between the browser and the backend (Caddy/nginx, or a CDN such as Cloudflare in proxied mode). Run the check below before launch; if a CDN in front cannot stream, use DNS-only mode for the API hosts or serve the API on `api.<domain>` (same site, so the cookie stays first-party).
+- **SSE proxy check** (run once against the backend directly, then through each app's `/api`, with a real showtime id):
+  1. `curl.exe -N -H "Accept: text/event-stream" https://<domain>/api/showtimes/<id>/seat-events` – `event: ready` must print **immediately** and `: ping` about every 15 s. Output arriving in bursts, or only when the connection ends, means the proxy buffers.
+  2. Leave it open for 5 minutes. A disconnect at a fixed interval (e.g. every 30 or 60 s) means a proxy timeout; the client recovers by reconnecting and reloading, but the timeout should be raised or bypassed.
+  3. Two browsers on the same showtime: holding a seat in one turns it grey in the other within about a second (DevTools → Network → the `seat-events` request → EventStream tab shows each event).
+- **Operations we own:** OS security updates, Docker image updates, backups and uptime. An external uptime monitor pings `https://<domain>/actuator/health` via the proxy (only the health endpoint is exposed).
 
 ## 15. Architecture Decision Records (summary)
 
@@ -723,10 +811,14 @@ flowchart LR
 | 002 | **Redis for holds, PostgreSQL for sales** | Native TTL, atomic Lua scripts, fast seat maps, pub/sub for real-time and multi-instance; PostgreSQL primary key stays the final guarantee (§6) |
 | 003 | `sold_seats` table instead of one row per seat per showtime | Only sales need durability; holds are temporary and live in Redis |
 | 003a | Optimistic row versions instead of a distributed lock | No lock leases or timeouts; the orphan rule stays in Java only |
-| 004 | Hold on seat confirmation, 10 min | Avoids lock spam and last-step seat loss (`BR-09`) |
+| 004 | Hold when the customer clicks "Book" on the one-page booking screen, 10 min (D-045) | Avoids lock spam and last-step seat loss; seats and snacks are saved in one request (`BR-09`) |
 | 005 | IPN-only confirmation + reconciliation | Browser redirects are not trustworthy |
 | 006 | JWT access + rotating refresh with reuse detection | Stateless API with revocable sessions |
 | 007 | Booking token for booking-scoped access | Supports guests, chat handoff and kiosk uniformly |
 | 008 | Rolling templates + nightly reset | Demo is always alive and admin features stay real |
 | 009 | Error codes, client-side translation | One API for web, chat and kiosk in two languages |
 | 010 | Contract-first API (`docs/api/openapi.yaml`), generated TS types, MSW mocks | Frontend and backend (and parallel agents) build against one frozen contract |
+| 011 | SSE seat events instead of polling (D-047) | One-way updates fit SSE; Redis pub/sub already exists and works across instances; reload on (re)connect keeps it correct without replay |
+| 012 | One frontend build per subdomain (D-048) | Customers cannot discover the admin or kiosk apps from the public bundle; separate sessions per app; server authorization stays the real control |
+| 013 | No staff check-in (D-044) | Out of the product scope; V1 schema values for check-in stay unused because applied migrations are never edited |
+| 014 | One self-hosted VPS with Docker Compose and Caddy (D-050) | Full control of SSE streaming and timeouts, no sleeping, one bill; costs: we own backups, updates and uptime |

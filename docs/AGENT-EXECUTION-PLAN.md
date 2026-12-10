@@ -6,7 +6,7 @@
 | Worker model | Grok 4.7 high fast (`grok-4.7-high-fast`) |
 | Integrator | One strong model plus the project owner (contract, shared files, reviews, merges, gates) |
 | Sources of truth | `PRD.md`, `RULES.md`, `ARCHITECTURE.md`, `DESIGN.md`, `docs/api/openapi.yaml` (after Wave 0) |
-| Last updated | 2026-11-11 |
+| Last updated | 2026-12-10 (one-page booking, SSE, subdomain apps, no check-in: D-044…D-048; new integrator task IX-1) |
 
 ---
 
@@ -78,7 +78,9 @@ flowchart LR
       F1[F1 FE domain]; F2[F2 FE catalogue]; F3[F3 FE auth]
     end
     subgraph W2[Wave 2 – Booking core]
-      B5a[B5a Redis SeatInventory]; B5b[B5b Booking API]; F4[F4 FE booking]
+      IX1[IX-1 App split + contract 1.1 - integrator] --> B5a[B5a Redis SeatInventory + events]
+      IX1 --> B5b[B5b Booking API + SSE]
+      IX1 --> F4[F4 FE one-page booking]
     end
     subgraph W3[Wave 3 – Payment, tickets, membership]
       B6[B6 Payment]; B7[B7 Tickets + email + lookup]; B8[B8 Membership]
@@ -98,7 +100,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | 0 | W0-1, then W0-2 and W0-3 | G0 | Phase 0 |
 | 1 | B1, B2, B3, B4, F1, F2, F3 (7) | G1 | Phases 1–2 |
-| 2 | B5a, B5b, F4 (3) | G2 + security review | Phase 3 |
+| 2 | IX-1 (integrator, first), then B5a, B5b, F4 (3) | G2 + security review | Phase 3 |
 | 3 | B6, B7, B8, F5, F6 (5) | G3 + security review | Phases 4–5 |
 | 4 | B9, B10, B11, F7, F8 (5) | G4 | Phase 6 |
 | 5 | I1, then I2 | G5 (release) | Phase 7 |
@@ -111,13 +113,13 @@ flowchart LR
 
 | File / path | Created by | Rule |
 | --- | --- | --- |
-| `docs/api/openapi.yaml`, `shared/fixtures/**` | W0-1 | Frozen at G0. Agents report proposed changes as *Contract issue*. |
+| `docs/api/openapi.yaml`, `shared/fixtures/**` | W0-1 | Frozen at G0; amended by the integrator to v1.1.0 (D-045…D-047, tag `contract-v1.1.0` in IX-1). Agents report proposed changes as *Contract issue*. |
 | `backend/pom.xml`, `frontend/package.json`, `pnpm-lock.yaml` | W0-2 / W0-3 | All dependencies are added in Wave 0. A missing library is reported, not added. |
 | `common/error/ErrorCode.java` | W0-2 | Contains every code from `ARCHITECTURE.md` §9.2. |
 | `common/security/SecurityConfig.java` | W0-2 | Implements the full authorization matrix (`ARCHITECTURE.md` §7.4). |
 | `V1__schema.sql` | W0-2 | Full v1 schema (`ARCHITECTURE.md` §5.2). Never edited after G0. |
 | Cross-module interfaces (`*/application/*Service.java` ports, `SeatInventory`) | W0-2 | Signatures are frozen. Implementations belong to the tasks below. |
-| `frontend/src/app/router.tsx`, layouts, `Nav` | W0-3 | All routes exist from Wave 0. Feature tasks replace page and slot files only. |
+| `frontend/src/apps/*/{index.html,main.tsx,router.tsx}`, `frontend/vite.config.ts`, layouts, `Nav`, `Footer` | W0-3, split per app by IX-1 | All routes exist before feature work (the public app and the admin app each own their router, `ARCHITECTURE.md` §11.1). Feature tasks replace page and slot files only. |
 | `frontend/src/lib/api/client.ts`, `schema.d.ts` | W0-3 | Types are regenerated only by the integrator after a contract change. |
 | `docs/PROGRESS.md`, `docs/RULES.md` and the other docs | Integrator | Agents propose doc changes in their report. |
 | `.github/workflows/**`, `docker-compose.yml`, `.env.example` | Wave 0 / integrator | |
@@ -326,7 +328,7 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
   - auth modal (login and register);
   - auth store (access token in memory);
   - bootstrap refresh on load;
-  - role-based guard for `/admin`.
+  - role-based guard for `/admin` (IX-1 moves it to the root of the admin app on `admin.<domain>`).
 - **Tests:** login flow; a 401 triggers a single refresh; the guard redirects.
 
 **Gate G1:**
@@ -337,6 +339,26 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 
 ### Wave 2 – Booking core
 
+#### IX-1 App split and contract 1.1 (integrator, before the other Wave 2 tasks)
+- **Depends on:** G1.
+- **Why:** D-044…D-048 change shared files that only the integrator may edit (`ER-25`).
+- **Owns:** shared files only: `docs/api/openapi.yaml` (already v1.1.0), `frontend/vite.config.ts`, `frontend/package.json` scripts, `frontend/src/apps/**`, layouts, `Footer`, `FE/lib/api/schema.d.ts`, `FE/app/ProtectedRoute.tsx` and `FE/features/auth/model.ts` (admin paths), `.github/workflows/frontend.yml`, `SecurityConfig`, `common/domain/Role.java` (Javadoc), the ports in `booking.application`, their fallbacks and fallback tests, `.env.example`.
+- **Deliverables:**
+  - **Contract:** regenerate `schema.d.ts` from v1.1.0; tag `contract-v1.1.0`.
+  - **Frontend app split** (`ARCHITECTURE.md` §11.1):
+    - move the public router and layout to `FE/apps/public/`, the admin router and layout to `FE/apps/admin/` with routes at the root (`/login`, `/movies`, …);
+    - Vite modes `public` / `admin` with outputs `dist/public` and `dist/admin`; scripts `dev`, `dev:admin`, `build` (both), `build:public`, `build:admin`; admin dev server on `:5174`;
+    - admin guard and redirects without the `/admin` prefix; `robots.txt` and `noindex` for the admin app;
+    - remove the admin link from the public `Footer`; add the Terms link and a `/terms` placeholder route;
+    - CI isolation check: `dist/public` contains no admin route paths and no `admin-*` namespaces;
+    - update `routes.test.tsx` per app.
+  - **Backend:**
+    - `SecurityConfig`: remove the `/api/staff/**` matcher; public `GET /api/showtimes/*/seat-events`; `Origin` allow-list from `APP_PUBLIC_URL` and `ADMIN_PUBLIC_URL`;
+    - `Role` Javadoc: `STAFF` reserved, unused (D-044);
+    - ports (§8): add `SeatInventory.publishExpired` and the new `SeatEventSource` port, each with a fallback (no-op subscription, no-op publish) and its fallback test;
+    - `.env.example`: `ADMIN_PUBLIC_URL`; `cinebot.sse.*` defaults in `application.yml`.
+- **Done when:** both verification suites pass, `pnpm build` produces both apps, the isolation check passes, and `SecurityMatrixTest` covers seat-events (public) and the removed staff group.
+
 #### B5a Redis seat inventory
 - **Depends on:** G1 (B1 `OrphanSeatRule`).
 - **Owns:**
@@ -346,11 +368,11 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
   - `BE/booking/application/SoldSetReconcileJob.java`.
 - **Inputs:** `ARCHITECTURE.md` §6 (the whole section), `RULES.md` ER-10, ER-10a.
 - **Deliverables:**
-  - **Lua scripts:** `load_sold`, `snapshot`, `commit_hold`, `release_hold`, `extend_hold`, `claim_for_sale`, `mark_sold`.
-  - **`RedisSeatInventory`**, which implements `SeatInventory`.
+  - **Lua scripts:** `load_sold`, `snapshot`, `commit_hold`, `release_hold`, `extend_hold`, `claim_for_sale`, `mark_sold`, `publish_expired`.
+  - **`RedisSeatInventory`**, which implements `SeatInventory` (including `publishExpired`).
   - **`SeatHoldCoordinator`:** snapshot → validate with B1's `OrphanSeatRule.evaluate` and `SeatSelection.validate` (`booking.domain.rule`) → commit, retrying up to 3 times on `VERSION_CHANGED`.
   - **Sold-mirror loading** and the **reconcile job** (every minute, ShedLock).
-  - **Pub/sub events.**
+  - **Pub/sub events:** payload `{type, seatIds}` with no booking ids (`ER-10b`); **`RedisSeatEventSource`** implementing the `SeatEventSource` port with one pattern subscription `cb:seat-events:*` per instance, fanning out to local listeners by showtime, plus `inventory` availability changes when the Redis connection drops or returns (`ARCHITECTURE.md` §6.9).
   - **Health indicator.**
   - A typed `SeatInventoryUnavailableException` on any Redis error.
 - **Tests** (Testcontainers Redis):
@@ -360,7 +382,9 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
   - TTL expiry;
   - `extend_hold` returning `LOST`;
   - mirror rebuild after `FLUSHALL`;
-  - Redis stopped → typed exception.
+  - Redis stopped → typed exception;
+  - `publish_expired` publishes only seats that are neither sold nor re-held;
+  - a listener of showtime 42 receives `HELD`/`RELEASED`/`SOLD` for 42 only, and payloads contain no booking ids.
 
 #### B5b Booking application and API
 - **Depends on:** G1. Develop against an in-memory `SeatInventory` fake (test scope); merge after B5a.
@@ -370,7 +394,8 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 - **Deliverables:**
   - **Endpoints:**
     - `GET /api/showtimes/{id}/seat-map` (PG sold + Redis snapshot, `inventoryAvailable`, `HELD_BY_YOU`);
-    - `POST /api/bookings`;
+    - `GET /api/showtimes/{id}/seat-events` (SSE over the `SeatEventSource` port: `ready`, `seats`, `inventory`, heartbeat, `retry`, timeout and per-IP cap from `cinebot.sse.*`; `ARCHITECTURE.md` §6.9);
+    - `POST /api/bookings` with seats **and** snack lines in one transaction (`BR-09`, `BR-19`, `BR-19a`; snacks validated before the hold);
     - `GET /api/bookings/{id}`;
     - `PUT /api/bookings/{id}/snacks`;
     - `PUT /api/bookings/{id}/customer`;
@@ -378,42 +403,47 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
   - **Booking token:** issuing, hashing and the `X-Booking-Token` check.
   - **Hold rules:** one active hold per owner (`cb:holdowner`), with a compensating release if the PostgreSQL insert fails.
   - **Rules applied:** price snapshot (BR-02, BR-03), VIP snack discount (BR-19), BR-05 / BR-07 / BR-23 / BR-24 checks.
-  - **`HoldExpiryJob`.**
+  - **`HoldExpiryJob`**, which calls `SeatInventory.publishExpired` for each booking it expires.
   - **Rate limit** on hold creation; `503 SEAT_SERVICE_UNAVAILABLE`.
   - `confirmPaid` stays unimplemented here (B6).
 - **Tests:**
   - API tests for every error code in the contract;
   - token access;
   - one hold per owner;
-  - expiry;
-  - Redis-down behaviour for both the seat map and hold creation.
+  - expiry, including the `RELEASED` event from `HoldExpiryJob`;
+  - an invalid snack line creates no hold;
+  - SSE: `ready` on connect, events for the right showtime only, stream cap → `429`;
+  - Redis-down behaviour for the seat map, hold creation and the stream (`inventory` event).
 
 #### F4 Frontend booking
-- **Depends on:** G1 (F1 store and domain).
+- **Depends on:** G1 (F1 store and domain) and IX-1 (app split, generated v1.1 types).
 - **Owns:**
   - `FE/features/booking/components/**` (`TicketCounter`, `SeatMap`, `SnackPicker`, `HoldCountdown`, `BookingSummaryBar`);
+  - `FE/lib/seatEvents.ts` (EventSource wrapper that patches the seat-map query cache);
   - `FE/pages/BookingPage.tsx`;
-  - `booking` namespace and handlers.
+  - `booking` namespace and handlers (MSW cannot stream SSE: tests use a fake `EventSource`).
 - **Deliverables:**
-  - `DESIGN.md` §6.3 and §8.2:
+  - `DESIGN.md` §6.2, §6.3 and §8.2 (**one page**: ticket counters, seat map, snack picker below the map, fixed summary bar with "Book"):
     - keyboard navigation in the seat map;
     - live validation;
-    - polling every 5 s;
-    - handling of 409, 410, 422 and 503;
-    - the inventory-unavailable banner;
-    - releasing the hold on Back.
+    - live updates through SSE (reload on every `ready`, in-place `seats` events, `inventory` banner, "Reconnecting…" label), **no polling**;
+    - "Book" sends seats and snack lines in one `createBooking` call, then navigates to checkout;
+    - handling of 409 (snacks kept), 422, 503;
+    - restoring the previous selection from the store when the customer comes back from checkout.
   - Components stay presentational (`ER-17`).
 - **Tests:**
   - seat selection, including orphan highlighting;
+  - seat events: reload on `ready`, in-place update, a selected seat taken by another customer is deselected with a toast;
+  - "Book" request body contains seats and snacks;
   - error flows through MSW;
   - accessibility (roles, labels, focus).
 
 **Gate G2:**
-- Merge order: B5a, B5b, F4.
-- Full CI.
+- Merge order: IX-1 (before launch), then B5a, B5b, F4.
+- Full CI, including the public-bundle isolation check.
 - Bugbot review.
-- **Security review** (auth + holds + booking token).
-- A manual run of the booking flow against the real backend.
+- **Security review** (auth + holds + booking token + SSE stream: no booking ids in events, per-IP cap).
+- A manual run of the booking flow against the real backend, with two browsers on the same seat map.
 
 ### Wave 3 – Payment, tickets, membership
 
@@ -422,7 +452,7 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 - **Owns:** `BE/payment/**`, `BE/booking/application/BookingConfirmationService.java` (`confirmPaid`).
 - **Deliverables:**
   - **Gateways:** `MockGateway` and `VnPayGateway` (signature, return URL, IPN).
-  - **Payment start:** `POST /api/bookings/{id}/payments`, which calls `extend_hold` (`LOST` → 410) and creates the payment.
+  - **Payment start:** `POST /api/bookings/{id}/payments`, which requires `ageConfirmed` and `termsAccepted` (`BR-20a`, else `VALIDATION_FAILED`), calls `extend_hold` (`LOST` → 410) and creates the payment.
   - **Payment callbacks:** VNPay IPN and return, and `POST /api/payments/mock/{id}`.
   - **`confirmPaid`** exactly as in `ARCHITECTURE.md` §6.6:
     - payment `FOR UPDATE`;
@@ -433,6 +463,7 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
     - the `NEEDS_ATTENTION` path.
   - **Reconciliation job.**
 - **Tests:**
+  - payment start without either confirmation → `VALIDATION_FAILED`;
   - IPN replay is idempotent;
   - wrong signature or amount is rejected;
   - late payment, both with seats free and with seats taken;
@@ -471,16 +502,19 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 #### F5 Frontend checkout
 - **Depends on:** G2.
 - **Owns:**
-  - `FE/features/checkout/**` and the Checkout, PaymentResult, DemoPay and Lookup pages;
-  - the `TicketCard` component (screen and print);
+  - `FE/features/checkout/**` and the Checkout, PaymentResult, DemoPay, Lookup and Terms pages;
+  - the `TicketCard`, `OrderSummary` and `CheckoutConfirmations` components;
   - `checkout` namespace and handlers.
-- **Deliverables:** `DESIGN.md` §8.3, §8.4 (lookup):
-  - three steps, where members skip step 1;
+- **Deliverables:** `DESIGN.md` §6.2, §8.3, §8.4 (lookup, Terms):
+  - three steps, where members skip step 1, following the reference layout (form left, `OrderSummary` with the countdown right);
+  - `CheckoutConfirmations` on the first step of each flow, sent as `ageConfirmed` / `termsAccepted` (`BR-20a`);
+  - the Terms page with the text of `docs/TERMS.md` (D-049) in the `legal` namespace (VI/EN), without the bracketed rule IDs;
+  - "Change seats or snacks": confirmation dialog → release → back to the booking page;
   - the hold-expired dialog;
   - the result page that polls status;
   - QR rendering;
   - print styles.
-- **Tests:** guest vs member steps; expiry dialog; result polling.
+- **Tests:** guest vs member steps; confirmations required on the right step and sent in the request; release on "Change seats or snacks"; expiry dialog; result polling.
 
 #### F6 Frontend account and membership
 - **Depends on:** G2.
@@ -535,14 +569,14 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 
 #### F7 Frontend admin content
 - **Owns:**
-  - `FE/features/admin/content/**`, plus the admin pages for Dashboard, Movies, Snacks, Rooms and Audit log;
+  - `FE/features/admin/content/**`, plus the admin pages for Dashboard, Movies, Snacks, Rooms and Audit log (admin app only, `FE/apps/admin`, routes without the `/admin` prefix);
   - `admin-content` namespace and handlers.
 - **Deliverables:** the screens from `DESIGN.md` §8.5, reusing the prototype's admin look.
 - **Tests:** form validation; table states.
 
 #### F8 Frontend admin operations
 - **Owns:**
-  - `FE/features/admin/ops/**`, plus the admin pages for Showtimes (timeline), Templates, Pricing and Bookings;
+  - `FE/features/admin/ops/**`, plus the admin pages for Showtimes (timeline), Templates, Pricing and Bookings (admin app only, routes without the `/admin` prefix);
   - `admin-ops` namespace and handlers.
 - **Tests:** timeline overlap feedback; refund confirmation dialog.
 
@@ -559,16 +593,19 @@ Paths are abbreviated. `BE` means `backend/src/main/java/com/cinebot/`, `BT` mea
 - **Owns:** `e2e/**`, plus integration fixes across the code base (reviewed file by file).
 - **Deliverables:**
   - Run the frontend against the real backend with mocks off, and fix the mismatches.
-  - Playwright tests: guest Demo Pay; member with VIP discount; seat conflict between two browsers; hold expiry.
+  - Playwright tests: guest Demo Pay; member with VIP discount; seat conflict between two browsers (the second browser sees the seat change live via SSE); hold expiry; checkout confirmations; the admin app works only on its own host and the public build has no admin routes.
   - CI check comparing springdoc `/v3/api-docs` with the contract (`openapi-diff`).
 
 #### I2 Deploy and README
 - **Depends on:** I1.
-- **Owns:** `Dockerfile`, deployment config, `README.md`, `docs/DEPLOY.md`.
+- **Owns:** `Dockerfile`, `deploy/**` (`compose.prod.yml`, `Caddyfile`, backup script), `README.md`, `docs/DEPLOY.md`.
 - **Deliverables:**
   - **Backend image.**
-  - **Hosting:** frontend on Vercel with the `/api` rewrite (same site), managed PostgreSQL, and Upstash Redis (`rediss://`).
-  - **Secrets checklist** and **uptime ping**.
+  - **VPS hosting** (D-050, `ARCHITECTURE.md` §14): Docker Compose with Caddy, backend, `postgres:16`, `redis:7` (AOF, `noeviction`); only Caddy published (80/443); Caddy serves `dist/public` on `<domain>` and `dist/admin` on `admin.<domain>` with SPA fallback and proxies `/api/*`; DNS `A` records for both hosts; firewall (22 key-only, 80, 443).
+  - **SSE proxy check** of §14 passed on the VPS through both hosts (recorded in `docs/DEPLOY.md`).
+  - **Backups:** nightly `pg_dump` after the 03:00 reset, 7 days kept, copied off the VPS; restore tested once.
+  - **Secrets checklist** (`.env` on the VPS, mode 600) and **uptime ping** on `/actuator/health`.
+  - **`docs/DEPLOY.md`:** first-time server setup, deploy/update steps, rollback, restore from backup.
   - **README:** screenshots, architecture diagrams and demo credentials.
 
 **Gate G5:**
@@ -601,7 +638,7 @@ TASK CARD:
 HARD CONSTRAINTS:
 1. Edit ONLY files under your owned paths. Need a change elsewhere? Stop and report it.
 2. Do not change docs/api/openapi.yaml, shared fixtures, pom.xml, package.json, lockfiles,
-   SecurityConfig, ErrorCode, router.tsx or V1__schema.sql.
+   vite.config.ts, SecurityConfig, ErrorCode, the app routers (frontend/src/apps/*/router.tsx) or V1__schema.sql.
 3. Never invent business rules or values. If RULES.md is unclear, choose nothing: report a question.
 4. Use the injected Clock; money is long VND; errors are ProblemDetail codes; no user-facing strings in the backend.
 5. Seat holds only through SeatInventory/Lua (ER-10). Do not touch Redis keys elsewhere.
@@ -672,14 +709,15 @@ These Java interfaces are the only way modules call each other (`ER-02`). W0-2 c
 | `schedule.application.ScheduleQueryService` | `Optional<ShowtimeInfo> findShowtime(long showtimeId)` → `(id, movieId, roomId, Instant startsAt, Instant endsAt, ShowtimeStatus status)` | B3 |
 | `schedule.application.ShowtimeOccupancy` | `Map<Long,Integer> unavailableUnits(Collection<Long> showtimeIds)` (sold + held); `void simulateWalkIn(long showtimeId, long roomId, int percent, long seed)` (no orphans, `BR-26`) | **B3**, inside `booking/infra/occupancy/**` (booking owns `sold_seats`) |
 | `pricing.application.PricingService` | `PriceQuote quote(Instant startsAt)` → `(policyId, DayType, adult, student, couple, holdMinutes, pointsRatePct, vipThresholdPoints, vipSnackDiscountPct)` | B1 (whole `pricing` module) |
-| `booking.application.SeatInventory` | `void ensureSoldLoaded(showtimeId, Supplier<Set<Long>> soldFromDb, Instant expireAt)`; `InventorySnapshot snapshot(showtimeId, Set<String> rows, Set<Long> seatIds)`; `CommitResult commitHold(showtimeId, UUID bookingId, Map<Long,String> seatRows, Map<String,Long> expectedVersions, Duration ttl)`; `int releaseHold(showtimeId, bookingId, Map<Long,String> seatRows)`; `boolean extendHold(showtimeId, bookingId, Set<Long> seatIds, Duration ttl)`; `ClaimResult claimForSale(showtimeId, bookingId, Set<Long> seatIds, Duration ttl)`; `void markSold(showtimeId, bookingId, Map<Long,String> seatRows)`; `long heldCount(long showtimeId)`; `void invalidateSold(long showtimeId)`. Records: `InventorySnapshot(Set<Long> soldSeatIds, Map<Long,String> holders /* seat id → booking id */, Map<String,Long> rowVersions)`; sealed `CommitResult` = `Ok` / `VersionChanged` / `SeatSold(Set<Long>)` / `SeatHeld(Set<Long>)`; sealed `ClaimResult` = `Ok` / `Taken(Set<Long>)`. Errors: `SeatInventoryUnavailableException`. | B5a |
+| `booking.application.SeatInventory` | `void ensureSoldLoaded(showtimeId, Supplier<Set<Long>> soldFromDb, Instant expireAt)`; `InventorySnapshot snapshot(showtimeId, Set<String> rows, Set<Long> seatIds)`; `CommitResult commitHold(showtimeId, UUID bookingId, Map<Long,String> seatRows, Map<String,Long> expectedVersions, Duration ttl)`; `int releaseHold(showtimeId, bookingId, Map<Long,String> seatRows)`; `boolean extendHold(showtimeId, bookingId, Set<Long> seatIds, Duration ttl)`; `ClaimResult claimForSale(showtimeId, bookingId, Set<Long> seatIds, Duration ttl)`; `void markSold(showtimeId, bookingId, Map<Long,String> seatRows)`; `long heldCount(long showtimeId)`; `void invalidateSold(long showtimeId)`; `Set<Long> publishExpired(long showtimeId, Set<Long> seatIds)` (added by IX-1, D-047: publishes `RELEASED` for the seats that are neither sold nor held, returns them). Records: `InventorySnapshot(Set<Long> soldSeatIds, Map<Long,String> holders /* seat id → booking id */, Map<String,Long> rowVersions)`; sealed `CommitResult` = `Ok` / `VersionChanged` / `SeatSold(Set<Long>)` / `SeatHeld(Set<Long>)`; sealed `ClaimResult` = `Ok` / `Taken(Set<Long>)`. Errors: `SeatInventoryUnavailableException`. | B5a |
+| `booking.application.SeatEventSource` *(added by IX-1, D-047)* | `Subscription subscribe(long showtimeId, SeatEventListener listener)`; `SeatEventListener` has `onSeats(SeatChange change)` and `onInventory(boolean available)`; `SeatChange(SeatChangeType type /* HELD, RELEASED, SOLD */, Set<Long> seatIds)`; `Subscription extends AutoCloseable`. Fallback: a subscription that never emits. | B5a (`RedisSeatEventSource`); consumed by B5b's SSE controller |
 | `user.application.UserQueryService` | `Optional<UserContact> findContact(long userId)` → `(fullName, phone, email, Locale preferredLocale)` | B4 |
 | `ticket.application.TicketService` | `List<IssuedTicket> issue(UUID bookingId)` → `IssuedTicket(id, bookingId, seatId, TicketType ticketType, int admits, qrToken, TicketStatus status)`; `void voidTickets(UUID bookingId)` | B7 |
 | `membership.application.MembershipService` | `long earn(long userId, UUID bookingId, long ticketSubtotal, Instant at)`; `void reverse(UUID bookingId, Instant at)`; `int snackDiscountPct(Long userIdOrNull, Instant at)` | B8 |
 | `notification.application.NotificationService` | `void enqueue(EmailMessage msg)` → `(EmailType type, String to, Locale locale, Map<String,Object> model)`; `EmailType`: `BOOKING_CONFIRMED`, `VIP_GRANTED`, `VIP_RENEWED`, `VIP_LAPSED` | B7 |
 
 **Fallbacks.** So the application starts at every gate, W0-2 also creates one `@Fallback` bean (Spring Framework 6.2+) per port in `common/fallback/`:
-- Safe reads return neutral values: `heldCount` = 0, `snackDiscountPct` = 0, `unavailableUnits` = 0 for every id (W0-2 has no repositories to count sold seats).
+- Safe reads return neutral values: `heldCount` = 0, `snackDiscountPct` = 0, `unavailableUnits` = 0 for every id (W0-2 has no repositories to count sold seats). `SeatEventSource.subscribe` returns a subscription that never emits; `publishExpired` returns an empty set.
 - Each fallback is annotated `@Component` and `@Fallback` (`@Fallback` alone does not register a bean).
 - Writes throw: `SeatInventoryUnavailableException` for inventory, `UnsupportedOperationException("<port> not implemented yet (task <ID>)")` for the others.
 
@@ -704,6 +742,7 @@ Each prompt lists the skills for its task (see the `SKILLS` line in §6.1). Agen
 | B2 Catalogue | `java-pro`, `postgresql`, `junit-5-skill` |
 | B3 Schedule | `java-pro`, `postgresql`, `junit-5-skill` |
 | B4 Auth | `auth-implementation-patterns`, `api-security-best-practices`, `junit-5-skill` |
+| IX-1 App split (integrator) | `typescript-expert`, `lint-and-validate`, `api-security-best-practices` |
 | B5a Redis inventory | `redis`, `test-driven-development`, `junit-5-skill`, `systematic-debugging` |
 | B5b Booking API | `java-pro`, `api-security-best-practices` (booking token, rate limit), `junit-5-skill` |
 | B6 Payment | `payment-integration` (webhook idempotency and signature checks only; the gateway is VNPay, not Stripe), `api-security-best-practices`, `junit-5-skill` |

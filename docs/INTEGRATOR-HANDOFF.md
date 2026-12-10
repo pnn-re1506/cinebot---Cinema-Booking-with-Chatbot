@@ -2,7 +2,7 @@
 
 Read this first when you take over as **integrator** in a new chat. It holds the working memory that is not in the other docs: the owner's preferences, the current state, the per-wave routine and the pitfalls already hit. Product and engineering facts live in the docs listed in §3; this file only points to them.
 
-Last updated: 2026-11-11 (after gate G0).
+Last updated: 2026-12-10 (Wave 1 in progress; design change D-044…D-048 documented).
 
 ## 1. Role and owner preferences
 
@@ -16,20 +16,24 @@ Last updated: 2026-11-11 (after gate G0).
 
 | Item | Value |
 | --- | --- |
-| Gate | **G0 passed** (2026-11-11). Phase 0 ✅. Next: **Wave 1** |
-| `main` | pushed to `origin` (github.com/pnn-re1506/cinebot---Cinema-Booking-with-Chatbot); tag `contract-v1.0.0` |
-| Backend | Skeleton: Spring Boot 3.5.16, `V1__schema.sql`, ports + `@Fallback` beans, security, rate limiter, ShedLock, 20 tests |
-| Frontend | Skeleton: TypeScript, all routes as placeholders, API client + `authBridge`, i18n, MSW, tokens; 31 tests |
-| CI | `.github/workflows/backend.yml`, `frontend.yml` – both green on GitHub |
+| Gate | **G0 passed** (2026-11-11). **G1 open:** Wave 1 is 6/7 merged (B2 missing) |
+| `main` | `3782493`, equal to `origin/main` (github.com/pnn-re1506/cinebot---Cinema-Booking-with-Chatbot); tag `contract-v1.0.0`. The 2026-12-10 design docs are uncommitted |
+| Backend | Skeleton + B1 (domain rules, pricing), B3 (schedule), B4 (auth); 564 tests locally |
+| Frontend | Skeleton + F1 (booking domain), F2 (catalogue pages), F3 (auth); 139 tests locally |
+| CI | `.github/workflows/backend.yml`, `frontend.yml` run only when `backend/**`, `frontend/**` or `docs/api/**` change. The Wave 1 code was pushed together with a docs-only head commit, so **CI has not run on the Wave 1 code yet**; the next push touching those paths runs it (or trigger it manually) |
 
-**Wave 1:** B1, B3, B4, F1, F2, F3 merged into local `main` (commit `60d0557` + docs), not pushed yet; G1 still needs B2, a Bugbot review, push and CI. Q10–Q12 are resolved (D-040…D-042); Q13 (empty-selection error code) is for B5b. **Follow-ups before G1:** implement D-042 in the schedule module (hide future showtimes of `ENDED` movies; small integrator fix or a focused fix task owning `BE/schedule/**`). **For B8:** change `MembershipPolicy.confirm` per D-041. **F2b** (home hero + poster-row carousels, D-043, owns `frontend/src/pages/HomePage.tsx` and `frontend/src/features/movies/**`) runs in parallel with B2. **B2 waits** for the owner to approve the 15 seed movies the integrator drafts (D-035: 10 now showing + 5 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
+**Abandoned design commit.** `88b4ec0` (2026-11-18, "switch seat map to SSE and self-host media on S3", its own D-044/D-045) was pushed, then `main` was reset to `3782493` on 2026-12-07 and the remote followed. It is no longer on any branch. The 2026-12-10 decisions D-044…D-049 are a new design and do **not** include its S3 media storage; ask the owner before reviving any part of it.
+
+**Wave 1:** B1, B3, B4, F1, F2, F3 merged into `main` and pushed; G1 still needs B2, the D-042 fix, F2b, a Bugbot review and CI green. Q10–Q12 are resolved (D-040…D-042); Q13 (empty-selection error code) is for B5b. **Follow-ups before G1:** implement D-042 in the schedule module (hide future showtimes of `ENDED` movies; small integrator fix or a focused fix task owning `BE/schedule/**`). **For B8:** change `MembershipPolicy.confirm` per D-041. **F2b** (home hero + poster-row carousels, D-043, owns `frontend/src/pages/HomePage.tsx` and `frontend/src/features/movies/**`) runs in parallel with B2. **B2 waits** for the owner to approve the 15 seed movies the integrator drafts (D-035: 10 now showing + 5 coming soon, real films, verified official YouTube trailers, TMDB poster URLs). Cinema values are fixed (D-034). After F1 merges, the integrator adds the TMDB attribution to the footer.
 
 **D-031** rate-limit values were proposed by the integrator; the owner may change them.
+
+**Design change 2026-12-10 (D-044…D-048), docs and contract v1.1.0 already updated; code not yet:** staff check-in dropped; one-page booking with the hold on "Book" (seats + snacks in `POST /api/bookings`); checkout confirmations (`ageConfirmed`, `termsAccepted`) + `/terms`; SSE seat events instead of polling; admin (later kiosk) on its own subdomain as a separate build with no public link. **Before launching Wave 2, run IX-1** (`AGENT-EXECUTION-PLAN.md` §5): regenerate `schema.d.ts`, tag `contract-v1.1.0`, split the frontend into `apps/public` and `apps/admin` (F3's `/admin` guard, `routes.test.tsx`, Footer admin link), `SecurityConfig` (drop `/api/staff/**`, public seat-events, admin origin), new ports `SeatEventSource` and `SeatInventory.publishExpired` with fallbacks. Terms text for F5: `TERMS.md` (D-049).
 
 ## 3. Sources of truth (read in this order)
 
 1. `.cursor/rules/project-core.mdc` (always applied) and the other `.cursor/rules/*.mdc`
-2. `docs/PROGRESS.md` – status, decision log (D-001…D-033), open questions (Q2…Q9), changelog
+2. `docs/PROGRESS.md` – status, decision log (D-001…D-049), open questions (Q2…Q13), changelog
 3. `docs/AGENT-EXECUTION-PLAN.md` – §1 mechanics, §3 waves, §4 ownership and Flyway ranges, §5 task cards, §6 prompt template and checks, §7 gates, §8 port catalogue, §9 skills per task
 4. `docs/RULES.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/PRD.md`, `docs/api/openapi.yaml`, `shared/fixtures/*.json`
 

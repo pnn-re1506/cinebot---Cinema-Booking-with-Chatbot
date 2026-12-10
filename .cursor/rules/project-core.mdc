@@ -5,7 +5,7 @@ alwaysApply: true
 
 # CineBot – Core Rules
 
-Cinema booking demo (one cinema, 5 rooms). Backend Java 21 + Spring Boot + PostgreSQL 16 + Redis 7; frontend Vite + React 18 + TS + Tailwind v4 + shadcn/ui. Chatbot and kiosk are **planned, not built**.
+Cinema booking demo (one cinema, 5 rooms). Backend Java 21 + Spring Boot + PostgreSQL 16 + Redis 7; frontend Vite + React 18 + TS + Tailwind v4 + shadcn/ui, built as separate apps per subdomain (public `<domain>`, admin `admin.<domain>`; `ER-26`). Chatbot and kiosk are **planned, not built**; staff check-in is **dropped** (D-044).
 
 ## Sources of truth (read before coding; they win over skills and habits)
 - `docs/RULES.md` – business rules `BR-*` and engineering rules `ER-*`
@@ -16,11 +16,12 @@ Cinema booking demo (one cinema, 5 rooms). Backend Java 21 + Spring Boot + Postg
 
 ## Non-negotiables
 - Never invent business values or rules. If unclear, stop and ask / report a question.
-- Edit only the paths your task owns. Shared files (`pom.xml`, `package.json`, lockfiles, `SecurityConfig`, `ErrorCode`, `router.tsx`, `openapi.yaml`, `V1__schema.sql`) are integrator-only (`ER-25`).
+- Edit only the paths your task owns. Shared files (`pom.xml`, `package.json`, lockfiles, `vite.config.ts`, `SecurityConfig`, `ErrorCode`, `frontend/src/apps/*/router.tsx`, `openapi.yaml`, `V1__schema.sql`) are integrator-only (`ER-25`).
 - Server is the authority for prices, seats, points and rules (`ER-03`); client checks are UX only.
 - Business logic lives in channel-agnostic application services (`ER-01`) so the future chat/kiosk reuse it.
 - Errors are `ProblemDetail` with a stable `code`; no user-facing sentences from the backend (`ER-05`).
-- Seat holds go only through `SeatInventory` (Redis + Lua); sales only through `confirmPaid` into `sold_seats` (`ER-10`).
+- Seat holds go only through `SeatInventory` (Redis + Lua); sales only through `confirmPaid` into `sold_seats` (`ER-10`). Seat maps stay fresh through SSE seat events, never polling; events carry no booking ids (`ER-10b`).
+- The public app never contains admin or kiosk code or links (`ER-26`); the server still authorizes every admin/kiosk call.
 - Money is integer VND (`long` / `number`). Time comes from an injected `Clock` (`ER-06`).
 - No secrets in code; no personal data in logs (`ER-13`, `ER-15`).
 

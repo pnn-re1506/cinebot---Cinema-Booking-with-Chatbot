@@ -2,7 +2,7 @@
 
 A catch-up report for the owner. One section per wave: what was built, where it lives, how to try it, what was decided and what is still open. Status and the full decision log stay in [`PROGRESS.md`](PROGRESS.md); the build process is in [`AGENT-EXECUTION-PLAN.md`](AGENT-EXECUTION-PLAN.md).
 
-Last updated: 2026-11-11 (after Wave 1, 6 of 7 tasks).
+Last updated: 2026-12-10 (after Wave 1, 6 of 7 tasks; design change D-044…D-048).
 
 ---
 
@@ -15,7 +15,7 @@ Last updated: 2026-11-11 (after Wave 1, 6 of 7 tasks).
 | Wave | Content | Status |
 | --- | --- | --- |
 | 0 | Foundation: contract, backend skeleton, frontend skeleton | ✅ Gate G0 passed, pushed, CI green |
-| 1 | Domain rules, catalogue, schedule, auth (7 tasks) | 🟨 6/7 merged locally; B2 (catalogue + seed) waits for the movie list |
+| 1 | Domain rules, catalogue, schedule, auth (7 tasks) | 🟨 6/7 merged and pushed (CI not yet run on this code); B2 (catalogue + seed) waits for the movie list |
 | 2–5 | Booking core, payment/tickets/membership, admin, release | ⬜ |
 
 ---
@@ -133,3 +133,17 @@ Until B2 is merged the real backend has no movies or rooms, so the catalogue pag
 5. Bugbot review of the wave, push to GitHub, CI green.
 
 Carried to later waves: D-041 change in `MembershipPolicy` (B8, Wave 3); empty-selection error code (Q13, B5b, Wave 2); TMDB credit in the footer (after B2).
+
+---
+
+## Design change – 2026-12-10 (docs only, before Wave 2)
+
+The owner changed five things. All docs and the API contract (now **v1.1.0**) were updated; the code follows in the next waves.
+
+| Change | What it means | Where the code lands |
+| --- | --- | --- |
+| Staff check-in dropped (D-044) | No ticket scanning at the door; tickets are checked by hand. The kiosk (look up + print) is still planned. | IX-1 removes the unused staff API group |
+| One booking page (D-045) | Ticket types, seat map and snacks on one page, like Cinestar. Seats are held when the customer clicks **Đặt vé**, together with the snacks. The 10-minute countdown starts at checkout. | B5b, F4 (Wave 2) |
+| Checkout confirmations (D-046) | Two required boxes (age rating, terms) and a new Terms page; the summary card follows the reference screenshot. | B6, F5 (Wave 3); Terms text in `TERMS.md` (D-049) |
+| Live seat map via SSE (D-047) | Seats taken by others appear instantly; the browser no longer asks every 5 seconds. | B5a, B5b, F4 (Wave 2) |
+| Admin on its own subdomain (D-048) | Admin site at `admin.<domain>`, built separately, not linked from the public site. Login still protects it. | IX-1 (before Wave 2), F7/F8, I2 |

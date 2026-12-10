@@ -7,7 +7,7 @@ This file is the **single source of truth** for:
 
 Other documents reference these IDs instead of repeating the rules. To change a rule: update this file first, add an entry to the decision log in `PROGRESS.md`, then change the code and tests.
 
-Legend: **[Config]** means admin can change the value without a deployment. All values in this file were confirmed by the owner on 2026-11-11.
+Legend: **[Config]** means admin can change the value without a deployment. All values in this file were confirmed by the owner on 2026-11-11. The owner changed the booking flow, checkout confirmations, live seat updates, app subdomains and dropped staff check-in on 2026-12-10 (D-044…D-048). Removed rules keep their ID with the note *Removed* so references stay unambiguous.
 
 ---
 
@@ -97,9 +97,9 @@ Applies to **single-seat rows only**. It is evaluated per row on the full select
 
 > Case 7 is valid under the confirmed exception (a run of 2 with 1 selected). An earlier draft listed it as invalid.
 
-**BR-09 – When seats are held.** Seats are held **when the customer confirms the selection** (Continue on the seat map), not on each click and not at payment. The hold lasts **10 minutes** [Config]. Holds are stored in Redis with a TTL; sales are stored in PostgreSQL (`ARCHITECTURE.md` §6).
+**BR-09 – When seats are held.** Ticket quantities, seats and snacks are chosen on **one booking page**. Seats are held **when the customer clicks "Book" (Đặt vé)** on that page: one request holds the seats and saves the snack lines. Seats are not held on each click and not at payment. The hold lasts **10 minutes** [Config] and its countdown starts on the checkout page. Holds are stored in Redis with a TTL; sales are stored in PostgreSQL (`ARCHITECTURE.md` §6).
 
-**BR-10 – One active hold.** A member account, or a guest browser (identified by its client id), has at most one active hold. Creating a new hold releases the previous one. Going back from snacks to seats releases the current hold.
+**BR-10 – One active hold.** A member account, or a guest browser (identified by its client id), has at most one active hold. Creating a new hold releases the previous one. Going back from checkout to the booking page releases the current hold; the page keeps the previous selection so the customer can book again.
 
 **BR-11 – Hold expiry**
 - An expired hold releases its seats. The booking becomes `EXPIRED` and can no longer be paid.
@@ -112,7 +112,7 @@ Applies to **single-seat rows only**. It is evaluated per row on the full select
 
 | State | Meaning |
 | --- | --- |
-| `HOLDING` | Seats held; customer is choosing snacks or entering info. |
+| `HOLDING` | Seats held (snacks already chosen); customer is in checkout. |
 | `PENDING_PAYMENT` | A payment attempt has started. |
 | `CONFIRMED` | Paid; tickets issued. |
 | `EXPIRED` | The hold ran out without payment. |
@@ -167,6 +167,12 @@ Allowed transitions: HOLDING→PENDING_PAYMENT, PENDING_PAYMENT→HOLDING (payme
 - Guest: **Customer info → Payment → Ticket**. Full name, phone (Vietnamese mobile format `^(0|\+84)(3|5|7|8|9)[0-9]{8}$`) and email are required. A guest cannot start a payment without them (`CUSTOMER_INFO_REQUIRED`).
 - Member: **Payment → Ticket**. Contact details are prefilled from the profile and can be changed for this booking only.
 
+**BR-20a – Checkout confirmations.** Before a payment starts, the customer must tick two boxes on the first checkout step (Customer info for guests, Payment for members):
+- **Age confirmation:** the viewers meet the movie's age rating (`BR-28`). Shown for every rating, with the rating's meaning.
+- **Terms:** the customer accepts the cinema's terms (link to the Terms page).
+
+Both are required for guests and members. The server rejects a payment start without both (`VALIDATION_FAILED`); they are not stored in v1.
+
 **BR-21 – Guest lookup.** A booking can be retrieved with its booking code plus the email **or** phone used for it. At most 5 attempts per minute per IP.
 
 ### 1.6 Schedule and catalogue
@@ -192,9 +198,9 @@ Allowed transitions: HOLDING→PENDING_PAYMENT, PENDING_PAYMENT→HOLDING (payme
   - regenerate the rolling window.
 - Generated showtimes get 15–35% of seats pre-sold to a system "walk-in" booking, chosen deterministically per showtime.
 
-**BR-27 – Student verification.** The student requirement is shown when choosing tickets, at checkout and on the ticket. Verification happens at the entrance (later shown to staff by the check-in module).
+**BR-27 – Student verification.** The student requirement is shown when choosing tickets, at checkout and on the ticket. Verification happens manually at the entrance; there is no check-in system (D-044).
 
-**BR-28 – Age rating notice.** For T16/T18 movies, the tickets step shows a notice that ID may be checked and that underage viewers will be refused entry.
+**BR-28 – Age rating notice.** For T16/T18 movies, the booking page shows a notice that ID may be checked and that underage viewers will be refused entry. The checkout order summary always shows the rating's meaning (e.g. "T18 – viewers aged 18 and over"), next to the age confirmation of `BR-20a`.
 
 ---
 
@@ -224,13 +230,17 @@ Allowed transitions: HOLDING→PENDING_PAYMENT, PENDING_PAYMENT→HOLDING (payme
   - Every key has a TTL or an `EXPIREAT`; no key lives forever.
   - Lua scripts live in `src/main/resources/redis/`, are loaded via `EVALSHA`, and each has an integration test.
   - Redis is never the only copy of data that must survive a restart.
+- **ER-10b – Live seat updates.** Seat-map freshness uses Server-Sent Events fed by the Redis pub/sub seat events (`ARCHITECTURE.md` §6.9), not client polling.
+  - Events carry the showtime id, the event type and seat ids only: never booking ids, owners or personal data.
+  - Every hold, release, expiry and sale publishes an event, always through `SeatInventory` (`ER-10`).
+  - A client that (re)connects first reloads the full seat map, so missed events never leave a stale map.
 - **ER-11 – Translations in tables.** Translatable content uses `*_translations(entity_id, locale, …)` tables, never `title_vi`/`title_en` columns.
 
 ### 2.3 API and security
 
 - **ER-12 – DTOs only.** Controllers never expose JPA entities. Request DTOs are validated with Bean Validation.
 - **ER-13 – Secrets** (JWT, VNPay, SMTP, future LLM keys) come from environment variables. `.env` files are git-ignored. `.env.example` lists every variable.
-- **ER-14 – Rate limits** (Bucket4j with Redis) on login, booking lookup, hold creation and (later) chat messages and kiosk lookups.
+- **ER-14 – Rate limits** (Bucket4j with Redis) on login, booking lookup, hold creation and (later) chat messages and kiosk lookups. Concurrent seat-event streams are capped per client IP.
 - **ER-15 – Personal data.** Phone numbers are masked everywhere except the owner's own views and admin. Personal data never goes into logs, and (later) never into LLM prompts beyond what the user typed.
 
 ### 2.4 Frontend
@@ -239,6 +249,9 @@ Allowed transitions: HOLDING→PENDING_PAYMENT, PENDING_PAYMENT→HOLDING (payme
 - **ER-17 – Reusable booking components.** `SeatMap`, `TicketCounter`, `SnackPicker`, `ShowtimeList`, `MovieCard` and `HoldCountdown` are presentational: data comes in through props, events go out through callbacks, with no routing and no data fetching inside. They will be embedded in the chat widget and the kiosk.
 - **ER-18 – State.** Server data uses TanStack Query. Booking flow state uses a Zustand store persisted to `sessionStorage`. Authentication state lives in the auth store (access token in memory only).
 - **ER-19 – Design tokens only.** Use theme tokens and shared typography classes (`DESIGN.md`). No inline `style={{ fontFamily }}` as in the prototype.
+- **ER-26 – One app per audience, one subdomain per app.** The customer site, the admin site and (later) the kiosk are separate frontend builds served on separate subdomains (`<domain>`, `admin.<domain>`, `kiosk.<domain>`; `ARCHITECTURE.md` §11.1).
+  - The public bundle contains no admin or kiosk routes, code or links, so customers cannot discover them.
+  - Hiding is not security: every `/api/admin/**` and `/api/kiosk/**` call is still authorized on the server (`ER-03`).
 
 ### 2.5 Testing and workflow
 
@@ -258,7 +271,7 @@ Allowed transitions: HOLDING→PENDING_PAYMENT, PENDING_PAYMENT→HOLDING (payme
   - The backend implements it exactly.
   - The frontend uses types generated from it (`openapi-typescript`), with no hand-written API types.
   - Changing an endpoint, schema or error code means changing the contract first, which is integrator-owned (`AGENT-EXECUTION-PLAN.md`).
-- **ER-25 – File ownership.** In parallel work, each task may edit only the paths it owns (`AGENT-EXECUTION-PLAN.md` §4). Shared files (`pom.xml`, `package.json`, lockfiles, `SecurityConfig`, `ErrorCode`, `router.tsx`, the contract, Flyway `V1`) change only through the integrator.
+- **ER-25 – File ownership.** In parallel work, each task may edit only the paths it owns (`AGENT-EXECUTION-PLAN.md` §4). Shared files (`pom.xml`, `package.json`, lockfiles, `vite.config.ts`, `SecurityConfig`, `ErrorCode`, the app routers `frontend/src/apps/*/router.tsx`, the contract, Flyway `V1`) change only through the integrator.
 
 ---
 
@@ -276,13 +289,15 @@ These are drafts. They are fixed now only so that v1 does not contradict them.
 - **BR-C-06 – Scope guard.** Off-topic requests are declined politely without calling the LLM. Tools have no admin capabilities and cannot confirm payments.
 - **BR-C-07 – Language.** Reply in the language of the user's message, falling back to the site language.
 
-### 3.2 Kiosk and check-in
+### 3.2 Kiosk
+
+Staff check-in was dropped from the product on 2026-12-10 (D-044). Tickets are checked manually at the entrance; no system records check-ins.
 
 - **BR-K-01 – Lookup.** The kiosk requires a booking code (or QR) **and** the last 4 digits of the phone number. At most 5 failed attempts per device per minute.
 - **BR-K-02 – What is shown.** Only `CONFIRMED` bookings. The phone is masked (`090****123`) and email is never shown.
 - **BR-K-03 – Printing.** One printed ticket per seat. Reprints are allowed and logged (`ticket_events`). Printing is allowed from 24 h before the start time until the start time + 15 minutes [Config].
-- **BR-K-04 – Printing is not check-in.** Only a staff scan checks a ticket in.
-- **BR-K-05 – Check-in window.** Check-in is allowed from 30 minutes before the start until the end of the showtime [Config]. A ticket checks in once. Re-scans are rejected with the time of the original check-in. A couple-seat ticket (`admits = 2`) checks in both people at once in v1 data.
-- **BR-K-06 – Student tickets** show "Check student ID" to staff on scan.
+- **BR-K-04** – *Removed (D-044, no check-in).*
+- **BR-K-05** – *Removed (D-044, no check-in).*
+- **BR-K-06** – *Removed (D-044, no check-in). Printed student tickets still show "Student – ID required" (`BR-27`).*
 - **BR-K-07 – Idle reset.** The kiosk clears the session after 30 s without interaction.
-- **BR-K-08 – Device trust.** Kiosk endpoints require a device token issued by admin, not a user login.
+- **BR-K-08 – Device trust.** Kiosk endpoints require a device token issued by admin, not a user login. The kiosk app runs only on `kiosk.<domain>` (`ER-26`).

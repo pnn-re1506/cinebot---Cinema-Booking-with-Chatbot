@@ -2,9 +2,9 @@
 
 | Item | Value |
 | --- | --- |
-| Product | CineBot – cinema ticket booking website with (later) a chatbot and a check-in kiosk |
-| Document status | v1.1 – active (all v1 decisions confirmed) |
-| Last updated | 2026-11-11 |
+| Product | CineBot – cinema ticket booking website with (later) a chatbot and a ticket-printing kiosk |
+| Document status | v1.2 – active (one-page booking, SSE seat updates, subdomain apps, no staff check-in: D-044…D-048) |
+| Last updated | 2026-12-10 |
 | Owner | Project owner (portfolio project) |
 | Release in scope | **v1 = Web booking + Admin**. Chatbot and Kiosk are planned modules (section 9). |
 
@@ -27,13 +27,15 @@ If the build or agent plans disagree with PRD / RULES / ARCHITECTURE / DESIGN, t
 
 ## 1. Product Summary
 
-CineBot is a booking website for **one cinema with five rooms**. Visitors browse movies that are now showing or coming soon, pick a showtime, choose ticket types and seats on a live seat map, add snacks and pay online, either as a guest or as a logged-in member. Members earn points and can reach VIP status, which gives a snack discount. An admin website manages movies, rooms, showtimes, prices, snacks and bookings.
+CineBot is a booking website for **one cinema with five rooms**. Visitors browse movies that are now showing or coming soon, pick a showtime, then on **one booking page** choose ticket types, seats on a live seat map and snacks, and pay online, either as a guest or as a logged-in member. Members earn points and can reach VIP status, which gives a snack discount. A separate admin website on its own subdomain (`admin.<domain>`) manages movies, rooms, showtimes, prices, snacks and bookings.
 
 The project is also a **public portfolio demo**. Recruiters must be able to open it at any time and complete a booking with test payment. The catalogue therefore stays fixed while showtimes roll forward automatically, and admin features work without breaking the demo.
 
 Two modules are designed for but **not built in v1**:
 - **Chatbot:** movie advice, FAQ and booking inside a chat window.
-- **Kiosk + staff check-in:** look up a booking, print tickets, and scan tickets at the door.
+- **Kiosk:** look up a booking and print tickets, on its own subdomain (`kiosk.<domain>`).
+
+Staff check-in (scanning tickets at the door) was **dropped** on 2026-12-10 (D-044); tickets are checked manually at the entrance.
 
 v1 must not block them. Section 9 lists their requirements, and `ARCHITECTURE.md` §10 describes the extension points.
 
@@ -41,7 +43,7 @@ v1 must not block them. Section 9 lists their requirements, and `ARCHITECTURE.md
 
 ### 2.1 Goals (v1)
 
-1. A complete booking journey (movie → showtime → tickets → seats → snacks → checkout → ticket) for guests and members.
+1. A complete booking journey (movie → showtime → booking page with tickets, seats and snacks → checkout → ticket) for guests and members.
 2. **Zero double-sold seats**, including under concurrent requests.
 3. Correct prices according to the day-of-week pricing rules, always computed on the server.
 4. Membership points and a VIP tier that work end to end.
@@ -51,7 +53,8 @@ v1 must not block them. Section 9 lists their requirements, and `ARCHITECTURE.md
 
 ### 2.2 Non-goals (v1)
 
-- Chatbot, kiosk, staff check-in (planned, section 9).
+- Chatbot and kiosk (planned, section 9).
+- Staff check-in or any digital ticket validation at the door (dropped, D-044).
 - Multiple cinemas in the UI (the data model supports it).
 - Customer-initiated cancellation, refund or exchange.
 - Real money: payments use VNPay **sandbox** or the internal Demo Pay.
@@ -75,9 +78,10 @@ v1 must not block them. Section 9 lists their requirements, and `ARCHITECTURE.md
 | --- | --- | --- |
 | Guest | Yes | Browses, books and pays without an account; finds the booking later with code + email/phone. |
 | Member (`CUSTOMER`) | Yes | Everything a guest can do, plus saved profile, booking history, points and VIP status. |
-| Admin (`ADMIN`) | Yes | Manages catalogue, rooms, showtimes, templates, pricing, snacks and bookings. |
-| Staff (`STAFF`) | Planned | Scans tickets at the door (check-in module). |
-| Kiosk device (`KIOSK`) | Planned | Public self-service terminal for booking lookup and ticket printing. |
+| Admin (`ADMIN`) | Yes | Manages catalogue, rooms, showtimes, templates, pricing, snacks and bookings on `admin.<domain>`. |
+| Kiosk device (`KIOSK`) | Planned | Public self-service terminal on `kiosk.<domain>` for booking lookup and ticket printing. |
+
+The `STAFF` role is dropped with check-in (D-044). The value stays in the frozen `V1` schema but is never assigned.
 
 ## 4. Scope Overview
 
@@ -85,20 +89,21 @@ v1 must not block them. Section 9 lists their requirements, and `ARCHITECTURE.md
 | --- | --- | --- |
 | Movie catalogue (now showing / coming soon, detail, trailer) | ✅ | |
 | Showtimes by date and room | ✅ | |
-| Ticket types, seat map, orphan-seat rule, seat hold | ✅ | |
-| Snacks and combos | ✅ | |
-| Checkout (guest 3 steps, member 2 steps), test payment, e-ticket with QR, email | ✅ | |
+| One booking page: ticket types, seat map, orphan-seat rule, snacks and combos | ✅ | |
+| Seat hold when the customer clicks "Book" | ✅ | |
+| Live seat updates via Server-Sent Events | ✅ | Reused by the chatbot |
+| Checkout (guest 3 steps, member 2 steps) with age and terms confirmations, test payment, e-ticket with QR, email | ✅ | |
+| Terms page | ✅ | |
 | Accounts with JWT refresh rotation | ✅ | |
 | Points and VIP | ✅ | |
-| Admin website | ✅ | |
+| Admin website on its own subdomain | ✅ | |
 | VI / EN | ✅ | |
 | Rolling showtimes and nightly demo reset | ✅ | |
 | FAQ page (admin-managed) | Stretch | Feeds the chatbot |
 | "Suggest best seats" button | Stretch | Required for the chatbot |
-| Live seat updates via Server-Sent Events | Stretch (v1 uses polling) | Required for the chatbot |
 | Chatbot | | ✅ |
-| Kiosk lookup and printing | | ✅ |
-| Staff check-in | | ✅ |
+| Kiosk lookup and printing (own subdomain) | | ✅ |
+| Staff check-in | Dropped (D-044) | Dropped |
 
 ## 5. User Journeys (v1)
 
@@ -107,16 +112,18 @@ v1 must not block them. Section 9 lists their requirements, and `ARCHITECTURE.md
 1. Opens the home page and switches to **Coming soon** or stays on **Now showing**. Hovering a poster shows genres, duration, country and language/subtitles.
 2. Clicks a poster and opens the movie detail page: info, director, cast, release date, synopsis, trailer, showtimes.
 3. Picks a date (7-day strip) and a start time (grouped by room).
-4. **Tickets step:** sets quantities for Adult, Student (HSSV-U22) and Couple seat, seeing the prices for that day.
-5. **Seats step:** selects seats on the seat map. The orphan-seat rule is checked live. Clicking "Continue" **holds the seats for 10 minutes** (`BR-09`).
-6. **Snacks step:** optionally adds snacks and combos, then clicks **Book**.
-7. **Checkout step 1 – Customer info:** full name, phone, email.
-8. **Checkout step 2 – Payment:** VNPay sandbox or Demo Pay.
-9. **Checkout step 3 – Ticket:** booking code, QR code, seats, snacks, total. A confirmation email is sent.
+4. **Booking page** (one page, top to bottom):
+   - **Ticket types:** sets quantities for Adult, Student (HSSV-U22) and Couple seat, seeing the prices for that day.
+   - **Seat map:** selects seats; seats taken by other customers appear live. The orphan-seat rule is checked live.
+   - **Snacks:** below the seat map, optionally adds snacks and combos (image, name, description, price, quantity).
+   - **Summary bar** (fixed at the bottom): movie, room, date and time, seats, snacks and the subtotal. Clicking **Book** (Đặt vé) **holds the seats for 10 minutes** and saves the snacks in one step (`BR-09`).
+5. **Checkout step 1 – Customer info:** full name, phone, email, plus the two required confirmations (age rating and terms, `BR-20a`). The order summary beside the form shows the movie, the age-rating meaning, the cinema and its address, date and time, room, ticket count and types, seat type and seats, snacks, the total and the hold countdown.
+6. **Checkout step 2 – Payment:** VNPay sandbox or Demo Pay.
+7. **Checkout step 3 – Ticket:** booking code, QR code, seats, snacks, total. A confirmation email is sent.
 
 ### 5.2 Member books a ticket
 
-Same as 5.1, except checkout skips step 1. Contact details come from the profile and stay editable in the order summary. VIP members automatically get the snack discount. Points are credited when payment is confirmed.
+Same as 5.1, except checkout skips step 1. The two confirmations move to the Payment step. Contact details come from the profile and stay editable in the order summary. VIP members automatically get the snack discount. Points are credited when payment is confirmed.
 
 ### 5.3 Guest finds a booking later
 
@@ -153,15 +160,16 @@ The rules referenced as `BR-xx` are defined in `RULES.md`.
 
 | ID | Requirement |
 | --- | --- |
-| FR-BKG-01 | The customer chooses quantities of Adult, Student and Couple seat, with prices for that showtime (`BR-01`…`BR-03`). Max 8 seat units (`BR-05`). |
+| FR-BKG-01 | The booking page is one page: ticket quantities, seat map, snacks and a fixed summary bar. The customer chooses quantities of Adult, Student and Couple seat, with prices for that showtime (`BR-01`…`BR-03`). Max 8 seat units (`BR-05`). |
 | FR-BKG-02 | The seat map shows single rows and a couple row at the back, with statuses available / selected / held / sold / blocked, labelled rather than shown by colour only. |
 | FR-BKG-03 | The orphan-seat rule (`BR-08`) is checked live in the browser and again on the server. |
-| FR-BKG-04 | "Continue" is enabled only when the selected seats match the ticket quantities and the rule passes. Clicking it creates a **hold** (`BR-09`, `BR-10`). |
-| FR-BKG-05 | A countdown shows the remaining hold time from the snacks step to the end of payment. When the hold expires, the customer is sent back to the seat map (`BR-11`). |
-| FR-BKG-06 | If a seat was taken meanwhile, the customer sees a clear message and the refreshed seat map. |
-| FR-BKG-06a | If seat holding is temporarily unavailable, the seat map still shows sold seats, explains the problem, and disables "Continue". |
-| FR-BKG-07 | The customer can add snacks/combos with quantities. VIP members see discounted prices (`BR-19`). |
-| FR-BKG-08 | Going back from snacks to seats releases the hold. |
+| FR-BKG-04 | "Book" is enabled only when the selected seats match the ticket quantities and the rule passes. Clicking it creates a **hold** with the chosen snacks in one request (`BR-09`, `BR-10`). |
+| FR-BKG-05 | A countdown shows the remaining hold time on every checkout step until payment ends. When the hold expires, the customer is sent back to the booking page (`BR-11`). |
+| FR-BKG-06 | If a seat was taken meanwhile, the customer sees a clear message and the refreshed seat map; the chosen snacks are kept. |
+| FR-BKG-06a | If seat holding is temporarily unavailable, the seat map still shows sold seats, explains the problem, and disables "Book". |
+| FR-BKG-06b | The seat map updates live through Server-Sent Events while the page is open: seats held, released or sold by others change in place without reloading or polling (`ER-10b`). |
+| FR-BKG-07 | Below the seat map the customer can add snacks/combos with quantities. VIP members see discounted prices (`BR-19`). |
+| FR-BKG-08 | Going back from checkout to the booking page releases the hold after a confirmation; the previous selection is restored where the seats are still free. |
 
 ### 6.4 Checkout and payment – `FR-PAY`
 
@@ -169,6 +177,8 @@ The rules referenced as `BR-xx` are defined in `RULES.md`.
 | --- | --- |
 | FR-PAY-01 | Guests go through **Customer info → Payment → Ticket**. Members go through **Payment → Ticket** (`BR-20`). |
 | FR-PAY-02 | Customer info validates full name, a Vietnamese phone number, and email. |
+| FR-PAY-02a | The first checkout step requires the age-rating confirmation and the acceptance of the terms (`BR-20a`). The terms link opens the Terms page (`/terms`, VI/EN). |
+| FR-PAY-02b | The order summary shows: movie title and age rating with its meaning, cinema name and address, date and time, room, ticket count and ticket types, seat type and seat labels, snacks, VIP discount, total and the hold countdown. |
 | FR-PAY-03 | Payment offers **VNPay sandbox** and **Demo Pay**. A banner says "Test payment – no real money". |
 | FR-PAY-04 | A booking is confirmed only after a verified server-side payment notification (`BR-13`). The return page waits for that confirmation. |
 | FR-PAY-05 | The ticket page shows the booking code, QR code, movie, room, date/time, seats with ticket types, snacks and total, with a print/save-as-PDF option. |
@@ -197,7 +207,7 @@ The rules referenced as `BR-xx` are defined in `RULES.md`.
 
 | ID | Requirement |
 | --- | --- |
-| FR-ADM-01 | Admin login with role `ADMIN`. Demo credentials are shown on the admin login page. |
+| FR-ADM-01 | The admin site is a separate app on `admin.<domain>` (`ER-26`); the public site never links to it. Admin login with role `ADMIN`. Demo credentials are shown on the admin login page; the admin URL is published only in the README. |
 | FR-ADM-02 | Dashboard: today's showtimes, bookings today, revenue for the last 7 days, occupancy. |
 | FR-ADM-03 | Movies: create, edit and delete; VI/EN title and synopsis; status (Now showing / Coming soon / Ended); poster, backdrop, trailer; genres, credits, country, languages, age rating, duration, release date. |
 | FR-ADM-04 | Rooms: view the layout, regenerate it with a generator form, block or unblock seats. A layout cannot change while the room has future holds or sales. |
@@ -234,7 +244,8 @@ The rules referenced as `BR-xx` are defined in `RULES.md`.
 | --- | --- |
 | Correctness | Seat holds (Redis, atomic) and payment confirmation (PostgreSQL, idempotent) can never double-sell a seat, including when Redis is unavailable or loses data (`ARCHITECTURE.md` §6). |
 | Availability | If the seat-hold service is down, browsing still works and the UI explains that seat selection is temporarily unavailable. |
-| Security | Server-side pricing, hashed passwords, rotating refresh tokens, rate limits on login/lookup/hold, no card data stored, secrets in environment variables. |
+| Security | Server-side pricing, hashed passwords, rotating refresh tokens, rate limits on login/lookup/hold and on seat-event streams, no card data stored, secrets in environment variables. Admin and kiosk apps live on their own subdomains and are absent from the public bundle; the server authorizes every call regardless. |
+| Real time | Seat changes reach open seat maps within about one second through Server-Sent Events. |
 | Privacy | Collect only name, phone and email. Mask phone numbers on any shared or public screen. |
 | Accessibility | Keyboard-operable seat map, labelled statuses, WCAG AA contrast (`DESIGN.md` §9). |
 | Responsiveness | Works from 360 px phones to desktop. Admin is desktop-first but usable on tablets. |
@@ -253,6 +264,9 @@ The rules referenced as `BR-xx` are defined in `RULES.md`.
 8. Admin can add a movie and a template, regenerate showtimes, and see overlaps rejected.
 9. After the server date moves forward 3 days, the demo still has bookable showtimes for 7 days.
 10. Switching VI ↔ EN in the middle of a booking keeps the booking state.
+11. With two browsers on the same seat map, a seat booked in one appears as held in the other without a reload.
+12. A payment cannot start until both checkout confirmations are ticked (`BR-20a`).
+13. The public site's built files contain no admin routes or admin code; the admin site works only on `admin.<domain>`.
 
 ## 9. Planned Modules (not in v1)
 
@@ -267,7 +281,7 @@ These requirements are recorded now so the v1 design supports them. Their rules 
 | FR-CHAT-03 | Answers movie questions (synopsis, cast, director, duration, age rating, trailer) **from catalogue data only**. |
 | FR-CHAT-04 | Compares showtimes across rooms and times (one cinema), including seats left and price per day type. |
 | FR-CHAT-05 | Books inside the chat with interactive widgets (movie cards, showtime chips, ticket counters, seat map, snack picker) using **the same booking API** as the website, then hands off to `/checkout/:bookingId` for payment. |
-| FR-CHAT-06 | Checks seat availability in real time and suggests the best available seats, respecting `BR-08`. |
+| FR-CHAT-06 | Checks seat availability in real time (the v1 seat-event stream) and suggests the best available seats, respecting `BR-08`. |
 | FR-CHAT-07 | Answers FAQ (booking, payment, student ID, tickets, policies) from admin-managed FAQ content. |
 | FR-CHAT-08 | Uses a tiered engine: rules/buttons → cache → FAQ retrieval with a small model → LLM with tool calling. It degrades to rule-only mode when the daily LLM budget is used up. |
 | FR-CHAT-09 | Rate limits per session/IP/user, a daily budget cap, and usage logging per intent. |
@@ -276,22 +290,16 @@ These requirements are recorded now so the v1 design supports them. Their rules 
 
 | ID | Requirement |
 | --- | --- |
-| FR-KIOSK-01 | A full-screen kiosk mode (`/kiosk`) on a registered device. |
+| FR-KIOSK-01 | A full-screen kiosk app on its own subdomain (`kiosk.<domain>`, `ER-26`) on a registered device. |
 | FR-KIOSK-02 | The customer enters a booking code (or scans the QR) plus a verification factor (last 4 digits of phone). |
 | FR-KIOSK-03 | Shows: number (STT – meaning to be confirmed), booking code, customer name, **masked** phone, movie, date, time, room, seats. |
 | FR-KIOSK-04 | Prints one ticket per seat (80 mm thermal layout via browser print), and allows reprints, which are logged. |
 | FR-KIOSK-05 | Resets to the idle screen after 30 s of inactivity. |
 | FR-KIOSK-06 | Only `CONFIRMED` bookings within the printing window are printable. |
 
-### 9.3 Staff check-in – `FR-CHECKIN` (planned)
+### 9.3 Staff check-in – dropped
 
-| ID | Requirement |
-| --- | --- |
-| FR-CHECKIN-01 | Staff log in (`STAFF` role) and scan the ticket QR or type the code. |
-| FR-CHECKIN-02 | The system validates: paid, correct showtime, within the check-in window, not voided, not already checked in. |
-| FR-CHECKIN-03 | Re-scanning a used ticket shows "Already checked in at hh:mm" and is rejected. |
-| FR-CHECKIN-04 | Student tickets show "Check student ID" to staff. |
-| FR-CHECKIN-05 | Printing never implies check-in. |
+Removed on 2026-12-10 (D-044). The former `FR-CHECKIN-01`…`05` no longer apply. Tickets keep their QR code for kiosk lookup and are checked manually at the entrance.
 
 ## 10. Assumptions and Open Questions
 
@@ -305,7 +313,9 @@ All v1 business values were **confirmed on 2026-11-11**:
 - couple seat = 1 ticket admitting 2;
 - VNPay sandbox + Demo Pay.
 
-Still open: what "STT" on the kiosk means (print sequence, ticket index, or queue number).
+Changed by the owner on **2026-12-10**: one booking page with the hold on "Book" (D-045), checkout confirmations and a Terms page (D-046), live seat updates via SSE (D-047), admin and kiosk on subdomains with no public link to admin (D-048), staff check-in dropped (D-044).
+
+Still open: what "STT" on the kiosk means (print sequence, ticket index, or queue number). The Terms page content is in `TERMS.md` (D-049).
 
 ## 11. Glossary
 

@@ -2,8 +2,8 @@
 
 | Item | Value |
 | --- | --- |
-| Last updated | 2026-11-11 |
-| Current phase | **Wave 1: 6/7 merged locally** (B1, B3, B4, F1, F2, F3); B2 waits for the movie list; G1 after B2 |
+| Last updated | 2026-12-10 |
+| Current phase | **Wave 1: 6/7 merged and pushed** (B1, B3, B4, F1, F2, F3); B2 waits for the movie list (Q3); G1 after B2, the D-042 fix, F2b and CI. Design change D-044…D-048 documented; code follow-ups in IX-1 (before Wave 2) |
 | Overall v1 progress | Documentation done; backend and frontend skeletons merged; features 0% |
 
 How to use this file (`ER-23`):
@@ -22,7 +22,7 @@ How to use this file (`ER-23`):
 | Frontend | Skeleton (W0-3): TypeScript strict, every route as a placeholder, API client, i18n `vi`/`en`, MSW, design tokens; 31 tests. Prototype kept in `frontend/prototype/` as reference |
 | Backend | Skeleton (W0-2): Spring Boot 3.5.16, module packages, ports with fallbacks, security matrix, ProblemDetail errors, rate limiter, ShedLock; 20 tests |
 | Database / cache | `V1__schema.sql` (full v1 schema + initial pricing policy); `docker-compose.yml` with PostgreSQL 16 + Redis 7 |
-| Docs | `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `RULES.md`, `PROGRESS.md`, `IMPLEMENTATION-PLAN.md`, `AGENT-EXECUTION-PLAN.md`. Earlier drafts: `PRD-CinemaBooking.md`, `frontend_review.md` |
+| Docs | `PRD.md`, `ARCHITECTURE.md`, `DESIGN.md`, `RULES.md`, `PROGRESS.md`, `IMPLEMENTATION-PLAN.md`, `AGENT-EXECUTION-PLAN.md`, `TERMS.md`, `WAVE-SUMMARY.md`, `INTEGRATOR-HANDOFF.md`, `api/`. Earlier drafts deleted by the owner |
 | Agent rules | `.cursor/rules/*.mdc` (core, backend, Redis seat holds, migrations, frontend, testing) |
 | Deployment | None |
 
@@ -35,20 +35,20 @@ Legend: ⬜ not started · 🟨 in progress · ✅ done · ⏸ deferred
 | 0 | Foundations | Wave 0: W0-1, W0-2, W0-3 | ✅ |
 | 1 | Catalogue and schedule | Wave 1: B1, B2, B3, F1, F2 | ⬜ |
 | 2 | Authentication | Wave 1: B4, F3 | ⬜ |
-| 3 | Seat selection and holds (Redis) | Wave 2: B5a, B5b, F4 | ⬜ |
+| 3 | One-page booking, holds (Redis), SSE seat events, app split | Wave 2: IX-1, B5a, B5b, F4 | ⬜ |
 | 4 | Checkout and payment | Wave 3: B6, B7, F5 | ⬜ |
 | 5 | Membership | Wave 3: B8, F6 | ⬜ |
 | 6 | Admin | Wave 4: B9, B10, F7, F8 | ⬜ |
 | 7 | Demo hardening and launch | Wave 4: B11; Wave 5: I1, I2 | ⬜ |
 | 8 | Chatbot | — | ⏸ planned |
-| 9 | Kiosk and staff check-in | — | ⏸ planned |
+| 9 | Kiosk (staff check-in dropped, D-044) | — | ⏸ planned |
 
 ### Wave gates
 
 | Gate | Status | Notes |
 | --- | --- | --- |
 | G0 – contract frozen, skeletons green | ✅ 2026-11-11 | Both branches merged; `mvnw verify` (20 tests) and the frontend checks (31 tests) pass locally and in GitHub Actions |
-| G1 – domain, catalogue, auth | 🟨 | 6/7 tasks merged; backend 564 tests, frontend 139 tests green locally. Remaining: B2, Bugbot review, push + CI |
+| G1 – domain, catalogue, auth | 🟨 | 6/7 tasks merged; backend 564 tests, frontend 139 tests green locally. Remaining: B2, D-042 fix, F2b, Bugbot review, CI on the Wave 1 code (pushed, but CI skipped the docs-only head commit) |
 | G2 – booking core + security review | ⬜ | |
 | G3 – payment, tickets, membership + security review | ⬜ | |
 | G4 – admin and demo | ⬜ | |
@@ -112,25 +112,26 @@ Repo
 - [x] F3: auth modal wired to the API, silent refresh on load, single-flight refresh, account menu, protected `/account` and `/admin`
 - [x] Tests: reuse detection revokes the family; expired access token refreshes transparently
 
-### Phase 3 – Seat selection and holds (Redis) ⬜
+### Phase 3 – One-page booking, holds (Redis), SSE ⬜
 
-- [ ] B5a: Lua scripts `load_sold`, `snapshot`, `commit_hold`, `release_hold`, `extend_hold`, `claim_for_sale`, `mark_sold` (`ARCHITECTURE.md` §6.3)
+- [ ] IX-1 (integrator): regenerate types from contract v1.1.0 + tag; frontend split into public and admin apps (`ARCHITECTURE.md` §11.1) with the isolation check; remove the footer admin link, add `/terms`; `SecurityConfig` (drop `/api/staff/**`, public seat-events, admin origin); new `SeatEventSource` port + `SeatInventory.publishExpired`
+- [ ] B5a: Lua scripts `load_sold`, `snapshot`, `commit_hold`, `release_hold`, `extend_hold`, `claim_for_sale`, `mark_sold`, `publish_expired` (`ARCHITECTURE.md` §6.3)
 - [ ] B5a: `RedisSeatInventory` + `SeatHoldCoordinator` (optimistic row versions, 3 retries, orphan rule in Java) (`ARCHITECTURE.md` §6.4)
-- [ ] B5a: sold mirror + `SoldSetReconcileJob`; pub/sub seat events; Redis health indicator
-- [ ] B5b: seat-map endpoint (PG sold + Redis holds, `inventoryAvailable`, `HELD_BY_YOU`)
-- [ ] B5b: `POST /bookings` (one active hold per owner, booking token, price snapshot), release, `HoldExpiryJob`
-- [ ] B5b: `PUT /bookings/{id}/snacks` with the VIP discount (`BR-19`), `PUT /customer`; `503 SEAT_SERVICE_UNAVAILABLE`
-- [ ] F4: Booking page (Tickets → Seats → Snacks), `SeatMap` per `DESIGN.md` §6.3, `TicketCounter`, `SnackPicker`, `HoldCountdown`, `BookingSummaryBar`, polling, 409/410/422/503 handling
-- [ ] Tests: 20 concurrent holds → 1 winner; A3/A5 race never leaves an orphan; version-conflict retry; Redis flushed → mirror rebuilt; Redis down → 503 and read-only seat map
+- [ ] B5a: sold mirror + `SoldSetReconcileJob`; pub/sub seat events + `RedisSeatEventSource`; Redis health indicator
+- [ ] B5b: seat-map endpoint (PG sold + Redis holds, `inventoryAvailable`, `HELD_BY_YOU`); SSE `GET /showtimes/{id}/seat-events` (`ARCHITECTURE.md` §6.9)
+- [ ] B5b: `POST /bookings` with seats **and snacks** (one active hold per owner, booking token, price and VIP snack snapshot), release, `HoldExpiryJob` + `publishExpired`
+- [ ] B5b: `PUT /bookings/{id}/snacks` (kept for chat), `PUT /customer`; `503 SEAT_SERVICE_UNAVAILABLE`
+- [ ] F4: one booking page (ticket counters, `SeatMap` per `DESIGN.md` §6.3, `SnackPicker` below the map, `BookingSummaryBar` with "Book"), SSE seat events (no polling), 409/422/503 handling, selection restored after going back
+- [ ] Tests: 20 concurrent holds → 1 winner; A3/A5 race never leaves an orphan; version-conflict retry; Redis flushed → mirror rebuilt; Redis down → 503, read-only seat map and `inventory` event; seat events reach the right showtime with no booking ids
 
 ### Phase 4 – Checkout and payment ⬜
 
-- [ ] B6: `POST /payments` (extends the hold by 2 minutes), `PaymentGateway` with Mock and VNPay sandbox
+- [ ] B6: `POST /payments` (requires both confirmations `BR-20a`, extends the hold by 2 minutes), `PaymentGateway` with Mock and VNPay sandbox
 - [ ] B6: VNPay IPN (idempotent), return URL, `PaymentReconciliationJob`
 - [ ] B6: `confirmPaid` per `ARCHITECTURE.md` §6.6: claim in Redis, insert `sold_seats` (PK backstop), tickets, points, email outbox, then `mark_sold`
 - [ ] B6: late payment handling (`BR-14`), `NEEDS_ATTENTION` path
 - [ ] B7: tickets with QR tokens; email templates VI/EN + `EmailOutboxJob`; guest lookup with rate limit (`BR-21`)
-- [ ] F5: checkout stepper (guest 3 steps / member 2 steps), payment options with test banner, result page polling, `TicketCard` with print CSS, Demo Pay page, lookup page, hold-expired dialog
+- [ ] F5: checkout stepper (guest 3 steps / member 2 steps) in the reference layout, `OrderSummary`, age + terms confirmations, Terms page, "Change seats or snacks" (release), payment options with test banner, result page polling, `TicketCard` with print CSS, Demo Pay page, lookup page, hold-expired dialog
 - [ ] Tests: duplicate IPN; late IPN (both branches); expired hold cannot pay; confirm while Redis is down sells exactly once
 
 ### Phase 5 – Membership ⬜
@@ -145,7 +146,7 @@ Repo
 
 - [ ] B9: movies, snacks, rooms (generator, block seats at room level), seed protection (`SEED_PROTECTED`), audit log
 - [ ] B10: dashboard, showtimes, templates + regenerate, pricing, bookings (refund: delete `sold_seats`, refresh the Redis sold mirror)
-- [ ] F7 / F8: admin layout (from the prototype) and pages per `DESIGN.md` §8.5, including the showtime timeline with 5 room lanes
+- [ ] F7 / F8: admin layout (from the prototype) and pages per `DESIGN.md` §8.5 in the admin app (`admin.<domain>`), including the showtime timeline with 5 room lanes
 - [ ] Tests: role protection; overlap rejection; pricing change does not affect existing bookings; refund frees the seats
 
 ### Phase 7 – Demo hardening and launch ⬜
@@ -153,32 +154,30 @@ Repo
 - [ ] B11: `DemoResetJob` (`BR-26`) including Redis cleanup; demo accounts (VIP, almost-VIP, admin)
 - [ ] "Test payment" banners, footer disclaimer, admin demo credentials on the login page
 - [ ] I1: frontend against the real backend; Playwright E2E; contract diff check in CI
-- [ ] I2: deploy: frontend (with `/api` rewrite), backend container, managed PostgreSQL, Upstash Redis, SMTP, VNPay sandbox IPN URL
+- [ ] I2: deploy on the VPS (D-050): Docker Compose with Caddy (TLS, `dist/public` on `<domain>`, `dist/admin` on `admin.<domain>`, `/api/*` proxied with SSE streaming), backend, PostgreSQL 16, Redis 7; firewall; nightly `pg_dump`; SSE proxy check passed; SMTP; VNPay sandbox IPN URL
 - [ ] I2: uptime monitor; README with architecture diagram, state machine, concurrency explanation, screenshots, demo credentials
 - [ ] *Done when:* the site has worked unattended for 3 consecutive days with bookable showtimes every day
 
 ### Phase 8 – Chatbot ⏸ (planned)
 
-Prerequisites already in v1: `ER-01`, `ER-05`, `ER-17`, booking token, domain events, `bookings.channel`, Redis pub/sub seat events.
+Prerequisites already in v1: `ER-01`, `ER-05`, `ER-17`, booking token, domain events, `bookings.channel`, the SSE seat stream `/api/showtimes/{id}/seat-events` (D-047).
 
 - [ ] FAQ content: `faq_entries` + translations + admin page (can be pulled forward as a v1 stretch goal)
 - [ ] `SeatSuggestionService` (can be pulled forward as a v1 "Suggest best seats" button)
-- [ ] SSE seat stream `/api/showtimes/{id}/seat-events` (fed by Redis pub/sub)
 - [ ] `chat` module: guardrails (rate limit, budget, scope), `IntentRouter`, rule handlers, answer cache (Redis), FAQ retrieval (pgvector), `LlmClient`, `ChatToolRegistry` (`ARCHITECTURE.md` §10.1)
 - [ ] `chat_sessions`, `chat_messages`, `llm_usage_daily` migration; usage dashboard in admin
 - [ ] FE: chat widget per `DESIGN.md` §11.1, reusing booking components in compact mode; checkout handoff
 - [ ] Tests: the LLM never answers prices without a tool call; budget cap switches to rule-only mode; chat bookings obey `BR-08`
 
-### Phase 9 – Kiosk and staff check-in ⏸ (planned)
+### Phase 9 – Kiosk ⏸ (planned)
 
-Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`, `STAFF` role value, booking token.
+Prerequisites already in v1: ticket `qr_token`/`admits`, booking token, one app per subdomain (`ER-26`). Staff check-in is dropped (D-044).
 
 - [ ] Migration: `kiosk_devices`, `ticket_events` (`ARCHITECTURE.md` §10.2)
 - [ ] Kiosk device registration in admin; device-token authentication
 - [ ] Kiosk lookup + print endpoints (`BR-K-01`…`BR-K-03`)
-- [ ] Staff check-in endpoint with row lock and re-scan rejection (`BR-K-05`)
-- [ ] FE: `/kiosk/*` per `DESIGN.md` §11.2 (thermal print layout), `/staff/*` per §11.3
-- [ ] Decide: split couple-seat tickets into 2 entries? (see open question Q4)
+- [ ] FE: kiosk app on `kiosk.<domain>` per `DESIGN.md` §11.2 (thermal print layout); isolation check also for the kiosk build
+- [ ] Decide: print couple-seat tickets as 1 or 2? (see open question Q4)
 
 ---
 
@@ -194,7 +193,7 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | D-006 | 2026-11-11 | Student price = 45,000 | Confirmed by owner |
 | D-007 | 2026-11-11 | Seat rows contiguous, no aisles; couple seats in the back row(s) | Confirmed by owner |
 | D-008 | 2026-11-11 | Orphan-seat rule with the "all but one, contiguous" exception (`BR-08`) | Confirmed by owner |
-| D-009 | 2026-11-11 | Hold seats on seat confirmation (not per click, not at payment) | Confirmed by owner |
+| D-009 | 2026-11-11 | Hold seats on seat confirmation (not per click, not at payment) | Confirmed by owner; confirmation point moved to "Book" by D-045 |
 | D-010 | 2026-11-11 | Hold duration 10 minutes (earlier PRD draft: 15) | Confirmed by owner |
 | D-011 | 2026-11-11 | Payment: VNPay sandbox + Demo Pay; IPN-only confirmation | Confirmed by owner |
 | D-012 | 2026-11-11 | No customer cancellation; admin-only manual refund | Confirmed by owner |
@@ -228,6 +227,13 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | D-041 | 2026-11-11 | A qualifying member purchase after `vipUntil` but before the 01:00 evaluation **renews from the old `vipUntil`** (same result as the job; `vipSince` unchanged; event `VIP_RENEWED`). B1's `MembershipPolicy.confirm` currently grants a new period from the purchase – **B8 must change it** | Confirmed by owner |
 | D-042 | 2026-11-11 | Future showtimes of a movie that becomes `ENDED` are **hidden** from customer endpoints (like coming-soon: empty days; `getShowtime` → `NOT_BOOKABLE`/hidden per contract). B3 currently returns them as `SALES_CLOSED` – **follow-up fix in schedule** before G1 | Confirmed by owner |
 | D-043 | 2026-11-11 | Home page: hero carousel (one now-showing movie at a time, arrows + dots, no autoplay) and a horizontal poster-row carousel with arrows instead of the grid (`DESIGN.md` §8.1). Implemented by a small follow-up task **F2b** (owns `pages/HomePage.tsx`, `features/movies/**`) in parallel with B2 | Confirmed by owner |
+| D-044 | 2026-12-10 | **Staff check-in dropped** (FR-CHECKIN, BR-K-04…06, `/api/staff/**`). Tickets are checked manually at the entrance. `STAFF` role and `CHECKED_IN` / `checked_in_at` stay in the frozen V1 schema and contract as reserved, unused values. Kiosk (lookup + print) stays planned | Confirmed by owner |
+| D-045 | 2026-12-10 | **One booking page**: ticket counts, seat map, snacks below the map (reference: Cinestar), fixed summary bar. The hold is created when the customer clicks **"Book" (Đặt vé)**, with seats and snacks in one `POST /api/bookings` (`BR-09`); the countdown starts on checkout; going back from checkout releases the hold and restores the selection (`BR-10`) | Confirmed by owner |
+| D-046 | 2026-12-10 | Checkout follows the reference layout and requires **two confirmations** (age rating, terms) on the first step of each flow, validated on payment start (`BR-20a`); new static **Terms page** `/terms` | Confirmed by owner (Terms text: D-049) |
+| D-049 | 2026-12-10 | **Terms page text** drafted by the integrator at the owner's request in `TERMS.md` (VI/EN). Every clause restates an existing rule (booking, holds, prices, payment, no customer refunds, age ratings, entry, membership, personal data, demo nature); no new business rules. F5 copies it into the `legal` i18n namespace | Owner delegated the text |
+| D-050 | 2026-12-10 | **Self-hosted on one VPS** with Docker Compose: Caddy (TLS, static apps per host, `/api/*` proxy that streams SSE), backend, PostgreSQL 16, Redis 7; only 80/443 public; nightly `pg_dump` off the VPS. Replaces the managed-hosting suggestions (Vercel, Railway, Neon, Upstash). Caddy, the firewall and backup details are integrator proposals (`ARCHITECTURE.md` §14, ADR 014) | Owner chose the VPS; details proposed |
+| D-047 | 2026-12-10 | **Seat-map freshness via SSE** (`GET /api/showtimes/{id}/seat-events`), no polling. Redis pub/sub → one pattern subscription per instance → `SseEmitter`s; reload on every (re)connect; `publish_expired.lua` announces TTL expiries; events carry no booking ids (`ER-10b`). Operational defaults: heartbeat 15 s, emitter timeout 30 min, per-IP stream cap (`cinebot.sse.*`) | Owner chose SSE; mechanics proposed by integrator |
+| D-048 | 2026-12-10 | **Admin (and later kiosk) on their own subdomains** (`admin.<domain>`, `kiosk.<domain>`) as separate builds; the public bundle has no admin code or links, enforced by a CI check (`ER-26`). Host-only refresh cookies give each app its own session. Server-side authorization is unchanged and remains the real protection. The admin URL is published only in the README | Confirmed by owner (no public admin link) |
 | D-033 | 2026-11-11 | Schema details beyond §5.2: CHECKs on booking code length 8, `tickets.admits` in (1, 2), email types, discount day Mon–Fri, locales `vi`/`en`; `booking_snacks` PK `(booking_id, snack_id)`; FK lookup indexes | Accepted at G0 |
 
 ## 5. Open Questions
@@ -240,23 +246,26 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 | Q4 | Kiosk: what does "STT" mean (print sequence, ticket index in a booking, or queue number)? Should couple-seat tickets print as 1 or 2 tickets? | Phase 9 |
 | Q5 | Kiosk verification: last 4 digits of phone (assumed) or OTP? | Phase 9 |
 | Q6 | Chatbot LLM provider and monthly budget | Phase 8 |
-| Q7 | Hosting choice (sleep vs paid always-on), Redis provider (Upstash or host add-on) and domain name | Phase 7 / Wave 5 |
-| Q8 | Delete or archive the earlier drafts `PRD-CinemaBooking.md` and `frontend_review.md`? | Any time |
+| Q7 | Hosting decided (D-050: self-hosted VPS). Still open: the domain name (with `admin.<domain>`, D-048) and the VPS provider/size | Phase 7 / Wave 5 |
+| ~~Q8~~ | ~~Delete or archive the earlier drafts~~ — resolved: the owner deleted both | — |
 | ~~Q9~~ | ~~Cinema name, address and hotline~~ — resolved by D-034 | — |
 | ~~Q10~~ | ~~Pricing policy instant~~ — resolved by D-040 | — |
 | ~~Q11~~ | ~~Purchase in the VIP gap~~ — resolved by D-041 | — |
 | ~~Q12~~ | ~~Future showtimes of an `ENDED` movie~~ — resolved by D-042 | — |
 | Q13 | API error code for a booking request with no seats (`VALIDATION_FAILED` proposed) | Wave 2 (B5b) |
+| ~~Q14~~ | ~~Terms page content~~ — resolved by D-049 (`TERMS.md`) | — |
 
 ## 6. Risks
 
 | Risk | Impact | Mitigation |
 | --- | --- | --- |
-| Free hosting sleeps, so scheduled jobs are skipped and the first load is slow | Recruiters see a broken or slow demo | Lazy generation guard; always-on plan or uptime pinger |
+| Single VPS down, disk lost or not patched | Demo offline or data lost | Compose restart policies, uptime monitor, nightly `pg_dump` copied off the VPS, firewall with only 80/443 + key-only SSH, regular updates (`ARCHITECTURE.md` §14) |
 | Redis restart or eviction loses holds | Customers mid-checkout lose their seats | AOF persistence; `noeviction` policy; `extend_hold` returns `LOST` → clear message; PG primary key prevents double sale |
 | Redis provider limits (free tier commands/day) | Holds fail under load spikes | Lua keeps round trips low; 503 path keeps browsing alive; paid tier if needed |
 | VNPay sandbox downtime or IPN not reachable | Payments stuck | Demo Pay always available; reconciliation job |
-| Third-party cookie blocking | Users logged out on every reload | Same-site `/api` proxy (`ARCHITECTURE.md` §7.2) |
+| Third-party cookie blocking | Users logged out on every reload | Same-site `/api` proxy per app (`ARCHITECTURE.md` §7.2) |
+| Reverse proxy or CDN buffers or cuts SSE | Seat maps stop updating live | Heartbeat, auto-reconnect with full reload; SSE proxy check before launch (`ARCHITECTURE.md` §14) |
+| Many open seat maps exhaust server connections | Slow or refused streams | Per-IP cap, 30-min emitter timeout, one Redis subscription per instance; virtual threads |
 | Parallel agents diverge or conflict | Rework, broken merges | Contract first, ports first, shared fixtures, file ownership, wave gates (`AGENT-EXECUTION-PLAN.md`) |
 | Scope creep from chatbot/kiosk ideas | v1 never ships | Strict phase gates; planned modules stay ⏸ until Phase 7 is done |
 | Vietnamese diacritics unsupported by the prototype fonts | Broken typography in VI | Verify in Phase 0; swap fonts (`DESIGN.md` §4.1) |
@@ -265,6 +274,8 @@ Prerequisites already in v1: ticket `qr_token`/`status`/`checked_in_at`/`admits`
 
 | Date | Change |
 | --- | --- |
+| 2026-12-10 | **Terms text and VPS hosting.** Added `TERMS.md` (D-049, resolves Q14); Q8 resolved (owner deleted the earlier drafts); self-hosted VPS (D-050): `ARCHITECTURE.md` §11.1, §12, §14 rewritten with the SSE proxy check, ADR 014; `IMPLEMENTATION-PLAN.md` §9; I2 card; risks; Q7 narrowed to the domain and VPS provider. Refreshed `INTEGRATOR-HANDOFF.md` §2 (Wave 1 is pushed; the abandoned 2026-11-18 design commit is noted). |
+| 2026-12-10 | **Design change D-044…D-048** (docs only; code follows in IX-1 and Wave 2–4 tasks). Dropped staff check-in; one-page booking with the hold on "Book" (seats + snacks); checkout confirmations and Terms page; SSE seat events instead of polling; admin/kiosk on their own subdomains. Updated `RULES.md` (BR-09, BR-10, BR-12, BR-20a new, BR-27, BR-28, ER-10b new, ER-14, ER-25, ER-26 new, §3.2), `PRD.md`, `ARCHITECTURE.md` (§3, §4.1, §5.2, §6.3–6.9, §7, §8, §9.1, §10, §11.1 new, §12–15, ADR 011–013), `DESIGN.md` (§6.2, §6.3, §7, §8.2–8.5, §11), `IMPLEMENTATION-PLAN.md`, `AGENT-EXECUTION-PLAN.md` (IX-1 new; B5a, B5b, F4, B6, F5, F7, F8, I1, I2; ports `SeatEventSource`, `publishExpired`), contract `openapi.yaml` v1.1.0 + `api/README.md`, `.cursor/rules`. Q14 added. |
 | 2026-11-11 | **Wave 1 (6/7) merged.** B1 (domain rules, `PricingService`, 75/75 fixture cases), B3 (rolling schedule, walk-in occupancy, showtime APIs), B4 (auth, rotation, `/api/me`, demo users), F1 (booking domain, money, errors, countdown, store), F2 (home, movie detail, cinema page), F3 (auth modal, store, guards). The runner put all six agents in the main checkout; the integrator sorted the work into per-task commits by ownership. Integrator fixes: localised dialog close label and overlay ref, removed F2's test-only `QueryGate`, allowed CORS preflight through the auth guard. D-037…D-039, Q10…Q13. |
 | 2026-11-11 | **Wave 1 prepared.** Owner chose the cinema values (D-034) and the seed-movie approach (D-035). Integrator amended `CatalogQueryService` (D-036), split the fallback tests per port, moved `templates.json` to B2. Launched B1, B3, B4, F1, F2, F3; B2 waits for the movie list. |
 | 2026-11-11 | **W0-2 and W0-3 merged.** Backend skeleton (Spring Boot 3.5.16, V1 schema, ports with fallbacks, security, Redis infrastructure, 20 tests) and frontend skeleton (TypeScript, routes, API client, i18n, MSW, tokens and fonts, 31 tests). Added root `README.md`. Doc updates: `AGENT-EXECUTION-PLAN.md` §1.2 (pnpm 12, Node 22), W0-2 card, §8 record fields and fallback values; `ARCHITECTURE.md` §6.2 (rate-limit and ShedLock keys), §12 (profiles). D-031…D-033, Q9. |

@@ -5,7 +5,8 @@
 | Item | Value |
 | --- | --- |
 | Scope of this plan | Customer website, admin website, booking + payment, membership points, VI/EN |
-| Explicitly deferred | Chatbot, kiosk printing, staff check-in (schema and interfaces are prepared for them) |
+| Explicitly deferred | Chatbot, kiosk printing (schema and interfaces are prepared for them). Staff check-in is dropped (D-044). |
+| Apps | Public site on `<domain>`, admin site on `admin.<domain>` (separate builds, D-048) |
 | Backend | Java 21, Spring Boot (latest stable), Maven, PostgreSQL 16, **Redis 7**, Flyway |
 | Frontend | Existing prototype stack: Vite + React 18 + TypeScript + Tailwind v4 + shadcn/ui |
 | Cinema model | 1 cinema, 5 rooms; schema supports more cinemas |
@@ -27,7 +28,8 @@ Full definitions are in `RULES.md`. Summary:
 | Booking size | 1–8 seat units; single-seat ticket types assigned automatically | BR-05, BR-06 |
 | Seat map | Contiguous rows, no aisles; couple seats in the back row | BR-07 |
 | Orphan-seat rule | No new single empty seat at the left end, middle or right end; **exception confirmed**: allowed when the selection fills a gap except one seat and is contiguous | BR-08 |
-| Hold | Created **on seat confirmation**; **10 minutes**; one active hold per user/browser | BR-09…BR-11 |
+| Booking page | One page: ticket types, seat map (live via SSE), snacks; checkout requires age + terms confirmations | BR-09, BR-20a, ER-10b |
+| Hold | Created **when the customer clicks "Book"** (seats + snacks in one request); **10 minutes**; one active hold per user/browser | BR-09…BR-11 |
 | Payment | **VNPay sandbox + Demo Pay**; confirmed only by server notification, idempotently | BR-13, BR-14 |
 | Cancellation | No customer cancellation; admin-only manual refund | BR-15 |
 | Points | 5% of the ticket subtotal (snacks excluded), members only, each point valid 12 months | BR-16, BR-17 |
@@ -39,19 +41,21 @@ Full definitions are in `RULES.md`. Summary:
 
 ## 2. Seat Holds: Decision and Design
 
-### 2.1 When to lock: on seat confirmation
+### 2.1 When to lock: when the customer clicks "Book"
+
+Tickets, seats and snacks share one booking page (D-045), so the confirmation point is the "Book" button.
 
 | Option | Problem |
 | --- | --- |
 | Lock on every seat click | Many requests, abandoned locks, seats flicker for others; the orphan rule must judge the whole selection anyway |
-| Lock only at payment | Customer loses seats after spending minutes on snacks and info; money may arrive for seats that are gone |
-| **Lock on seat confirmation** ✅ | Seats guaranteed during snacks, info and payment; standard practice in cinema chains |
+| Lock only at payment | Customer loses seats after spending minutes on info; money may arrive for seats that are gone |
+| **Lock on "Book" (seats + snacks in one request)** ✅ | Seats guaranteed during info and payment; one request instead of hold + snack update. Seats may be taken while the customer browses snacks, but the live seat map (SSE) shows that immediately |
 
 ### 2.2 Why Redis, and what each store owns
 
 | Store | Owns | Why |
 | --- | --- | --- |
-| **Redis** | **Holds** (temporary, 10 min TTL), row versions, sold-seat mirror, seat-change pub/sub | Native TTL (no cleanup needed for correctness), atomic Lua scripts, very fast seat-map reads, pub/sub for future real-time updates, multi-instance safe |
+| **Redis** | **Holds** (temporary, 10 min TTL), row versions, sold-seat mirror, seat-change pub/sub | Native TTL (no cleanup needed for correctness), atomic Lua scripts, very fast seat-map reads, pub/sub feeding the SSE seat stream, multi-instance safe |
 | **PostgreSQL** | **Sold seats** (`sold_seats`, primary key `(showtime_id, seat_id)`), bookings, payments, tickets | Durable; the primary key is the **final guarantee** against double selling, even if Redis loses data |
 
 The rule of thumb: **a seat can only be held in Redis and can only be sold in PostgreSQL.** Losing Redis loses unpaid holds (bad UX) but never causes a double sale.
@@ -66,7 +70,7 @@ The rule of thumb: **a seat can only be held in Redis and can only be sold in Po
 | `cb:{st:42}:sold` | set of seatIds | until showtime end + 1 day | Mirror of PostgreSQL `sold_seats` |
 | `cb:{st:42}:sold:ready` | string | same | Marker: mirror has been loaded from PostgreSQL |
 | `cb:holdowner:<ownerKey>` | string `<showtimeId>:<bookingId>` | hold TTL | One active hold per user / browser (BR-10) |
-| channel `cb:seat-events:<showtimeId>` | pub/sub | — | `HELD` / `RELEASED` / `SOLD` events (SSE later) |
+| channel `cb:seat-events:<showtimeId>` | pub/sub | — | `HELD` / `RELEASED` / `SOLD` events, streamed to browsers via SSE (v1) |
 
 `ownerKey` = `u:<userId>` for members, `c:<clientId>` for guests (random UUID the frontend keeps in `localStorage` and sends as `X-Client-Id`).
 
@@ -88,7 +92,8 @@ createHold(showtimeId, counts, seatIds, owner):
        if r == VERSION_CHANGED → retry (someone changed the row meanwhile)
        if r == SEAT_SOLD / SEAT_HELD → 409 SEAT_UNAVAILABLE
      after 3 version conflicts → 409 SEAT_UNAVAILABLE (client refreshes map)
-  5. PostgreSQL tx: insert booking HOLDING + booking_seats with price snapshot (BR-04), hold_expires_at.
+  5. PostgreSQL tx: insert booking HOLDING + booking_seats with price snapshot (BR-04)
+     + booking_snacks with VIP discount snapshot (BR-19), hold_expires_at.
      If it fails → release_hold.lua (compensation).
   6. SET cb:holdowner:<owner> = showtimeId:bookingId PX ttl
 ```
@@ -104,11 +109,11 @@ Why this is correct: no hold can be added to a row between the snapshot and the 
 
 | Operation | Script | Behaviour |
 | --- | --- | --- |
-| Release (customer goes back, BR-10) | `release_hold.lua` | Delete the seat keys owned by the booking, delete the booking set, `INCR` row versions, `PUBLISH RELEASED` |
+| Release (customer goes back from checkout, BR-10) | `release_hold.lua` | Delete the seat keys owned by the booking, delete the booking set, `INCR` row versions, `PUBLISH RELEASED` |
 | Start payment | `extend_hold.lua` | Verify every seat is still owned. If so, extend the TTL to `hold_expires_at + 2 min` grace (BR-11). Otherwise → `410 HOLD_EXPIRED`. |
 | Payment succeeded | `claim_for_sale.lua` | For each seat: sold → fail; held by another booking → fail; otherwise (owned **or free again**) set owned with a 5 min TTL. Covers the late-payment path (BR-14). |
 | After the sale commit | `mark_sold.lua` | `SADD sold`, delete hold keys and the booking set, `INCR` versions, `PUBLISH SOLD` |
-| Expiry | Redis TTL | Seats free themselves. `HoldExpiryJob` (PG only) moves bookings to `EXPIRED`. |
+| Expiry | Redis TTL + `publish_expired.lua` | Seats free themselves. `HoldExpiryJob` moves bookings to `EXPIRED` and publishes `RELEASED` for seats nobody re-held, so open seat maps update. |
 
 ### 2.6 Confirming a paid booking
 
@@ -129,7 +134,7 @@ Skipping Redis in step 2 during an outage is safe: while Redis is down nobody ca
 
 | Failure | Effect | Handling |
 | --- | --- | --- |
-| Redis unavailable | Holds cannot be created or verified | Browsing still works. Seat map shows sold seats from PG with a banner, and "Continue" is disabled (`503 SEAT_SERVICE_UNAVAILABLE`). Payment confirmation falls back to the PG primary key. |
+| Redis unavailable | Holds cannot be created or verified; no seat events | Browsing still works. Seat map shows sold seats from PG with a banner, and "Book" is disabled (`503 SEAT_SERVICE_UNAVAILABLE`). Payment confirmation falls back to the PG primary key. |
 | Redis data lost (restart without persistence) | Unpaid holds disappear | Customers get `HOLD_EXPIRED` when paying. Sold mirror is reloaded from PG (`sold:ready` missing). No double sale. |
 | `mark_sold.lua` fails after commit | Mirror misses some sold seats | Hold keys still block the seats for ≤ 5 min. `SoldSetReconcileJob` (every minute) compares counts and forces a reload. The PG primary key backstops anything left. |
 | Two IPNs at once | — | Payment row lock + `SUCCEEDED` check |
@@ -142,7 +147,7 @@ Production setting: Redis with AOF persistence (`appendfsync everysec`) where th
 - **Rate limiting:** Bucket4j with the Lettuce backend, for login, lookup and hold creation. It works across instances.
 - **ShedLock** (Redis provider), so scheduled jobs run once even with several instances.
 - **Catalogue cache** (Spring Cache, 60 s TTL, evicted on admin writes) for movie lists and details. Seat maps are **never** cached beyond the Redis state itself.
-- **Pub/sub** seat events, already published by the scripts. v1 still polls; the SSE endpoint is a later add-on.
+- **Pub/sub** seat events published by the scripts, fanned out by every backend instance to its SSE clients through `GET /api/showtimes/{id}/seat-events`. Clients never poll the seat map (`ARCHITECTURE.md` §6.9).
 - **Planned:** chatbot answer cache, LLM budget counters, chat session memory, kiosk rate limits.
 
 ---
@@ -151,7 +156,8 @@ Production setting: Redis with AOF persistence (`appendfsync everysec`) where th
 
 ```mermaid
 flowchart LR
-    FE[React SPA<br/>customer + admin] -- "/api (same origin via proxy)" --> API[Spring Boot API]
+    FE[Public app<br/>domain] -- "/api + SSE (same origin via proxy)" --> API[Spring Boot API]
+    FA[Admin app<br/>admin.domain] -- "/api (same origin via proxy)" --> API
     API --> PG[(PostgreSQL<br/>catalogue, bookings,<br/>sold seats, payments)]
     API --> RD[(Redis<br/>holds, row versions,<br/>sold mirror, pub/sub,<br/>rate limits, locks)]
     API -- redirect URL / IPN --> VNP[VNPay Sandbox]
@@ -188,7 +194,7 @@ JWT access token (15 min, memory) + rotating refresh token (7 days, HttpOnly coo
 
 ### 4.4 API
 
-Unchanged from the earlier plan, plus `503 SEAT_SERVICE_UNAVAILABLE`. The contract will be frozen as `docs/api/openapi.yaml` before parallel work starts (`AGENT-EXECUTION-PLAN.md` W0-1). Endpoint list: `ARCHITECTURE.md` §9.
+Unchanged from the earlier plan, plus `503 SEAT_SERVICE_UNAVAILABLE`. Contract `docs/api/openapi.yaml` v1.1.0 adds snack lines to `POST /api/bookings`, the two confirmations to `POST /api/bookings/{id}/payments`, and the SSE endpoint `GET /api/showtimes/{id}/seat-events` (D-045…D-047). Endpoint list: `ARCHITECTURE.md` §9.
 
 ## 5. Payment
 
@@ -212,8 +218,10 @@ Unchanged from the earlier plan, plus `503 SEAT_SERVICE_UNAVAILABLE`. The contra
 ## 7. Frontend
 
 Built on the prototype per `DESIGN.md` §12. Additions caused by this plan:
+- Two apps from one Vite project: public (`<domain>`) and admin (`admin.<domain>`), built separately; the public build contains no admin code (`ARCHITECTURE.md` §11.1).
 - The API client sends `X-Client-Id` (persistent UUID) on booking calls.
-- The seat map handles `503 SEAT_SERVICE_UNAVAILABLE` with a banner and a disabled "Continue".
+- One booking page (tickets, seat map, snacks); the seat map is updated by SSE seat events, never by polling.
+- The seat map handles `503 SEAT_SERVICE_UNAVAILABLE` with a banner and a disabled "Book".
 - `VERSION_CHANGED` never reaches the client: the backend retries, then returns `409 SEAT_UNAVAILABLE`, after which the map refreshes.
 
 ## 8. Testing
@@ -224,17 +232,20 @@ Built on the prototype per `DESIGN.md` §12. Additions caused by this plan:
 | Redis integration (Testcontainers `redis:7`) | Each Lua script; 20 threads holding the same seat → exactly 1 winner; A3/A5 neighbouring race → not both; version-conflict retry; TTL expiry frees seats; release only deletes own keys |
 | Cross-store | Duplicate IPN → one set of tickets/points; late IPN with free seats → confirmed; late IPN with taken seats → `NEEDS_ATTENTION`; Redis stopped → hold `503`, confirmation still correct via PG primary key; `mark_sold` failure repaired by the reconcile job |
 | Others | Overlap exclusion constraint, rolling generator idempotency, refresh-token reuse, auth matrix |
-| Frontend | Orphan rule (same fixture), booking store, error-code mapping; optional Playwright guest flow |
+| Seat events | Every hold/release/expiry/sale reaches SSE clients of that showtime; no booking ids in payloads |
+| Frontend | Orphan rule (same fixture), booking store, error-code mapping, seat-event handling, public build has no admin code; optional Playwright guest flow |
 
 ## 9. Deployment
 
-| Part | Suggestion |
+Everything runs on **one self-hosted VPS** with Docker Compose (D-050, `ARCHITECTURE.md` §14).
+
+| Part | Choice |
 | --- | --- |
-| Frontend | Vercel / Netlify with the `/api/*` rewrite (keeps the refresh cookie first-party) |
-| Backend | Docker image on Railway / Fly.io / Render (prefer always-on) |
-| PostgreSQL | Neon / Supabase (`btree_gist` available) |
-| **Redis** | **Upstash** (TLS `rediss://`, supports Lua) or the Redis add-on of the backend host (Railway Redis / Render Key Value). Enable persistence where offered. |
-| Email | Brevo / Resend / Mailtrap |
+| Reverse proxy | Caddy: automatic TLS; serves `dist/public` on `<domain>` and `dist/admin` on `admin.<domain>`; proxies `/api/*` of both hosts to the backend (same-origin, keeps the refresh cookie first-party) and streams SSE |
+| Backend | Docker image (JRE 21) on the internal Compose network |
+| PostgreSQL | `postgres:16` container with a named volume (`btree_gist` included); nightly `pg_dump` copied off the VPS |
+| **Redis** | `redis:7` container, `--appendonly yes`, `noeviction`, internal only |
+| Email | Brevo / Resend / Mailtrap (external SMTP) |
 
 Local: `docker-compose.yml` runs `postgres:16` and `redis:7` (with `--appendonly yes`).
 
@@ -245,12 +256,12 @@ Local: `docker-compose.yml` runs `postgres:16` and `redis:7` (with `--appendonly
 | 0 | Foundations: contract (`openapi.yaml`, fixtures), backend skeleton (PG + **Redis** + Flyway V1), frontend skeleton, CI | 1 week |
 | 1 | Catalogue, rooms, seed, templates, rolling generator, simulated occupancy; home and movie detail pages | 1.5 weeks |
 | 2 | Authentication (JWT rotation) | 1 week |
-| 3 | **Redis seat inventory** (Lua scripts, `SeatInventory`), holds, seat map, snacks; booking page | 2 weeks |
+| 3 | **Redis seat inventory** (Lua scripts, `SeatInventory`), holds with snacks, seat map, **SSE seat events**; one-page booking; app split per subdomain | 2 weeks |
 | 4 | Checkout, Demo Pay, VNPay, confirmation, tickets/QR, email, lookup | 2 weeks |
 | 5 | Membership: points, VIP, account pages | 0.5 week |
 | 6 | Admin | 2 weeks |
 | 7 | Demo hardening, deploy, README | 1 week |
-| 8 / 9 | Chatbot / Kiosk + check-in (planned) | — |
+| 8 / 9 | Chatbot / Kiosk (planned; staff check-in dropped) | — |
 
 The detailed checklists are in `PROGRESS.md`. The parallel task split is in `AGENT-EXECUTION-PLAN.md`.
 
@@ -278,3 +289,11 @@ All decisions from the earlier "Decisions to confirm" list were confirmed by the
 5. Couple seat = **one ticket admitting two**.
 6. Payment: **VNPay sandbox + Demo Pay**.
 7. *(new)* Seat holds in **Redis**, sales in **PostgreSQL**.
+
+Changed by the owner on 2026-12-10:
+
+8. Staff check-in **dropped** (D-044).
+9. **One booking page** (tickets, seats, snacks); hold on **"Book"** with seats + snacks in one request (D-045).
+10. Checkout **age and terms confirmations** + Terms page (D-046).
+11. Seat map freshness via **SSE**, no polling (D-047).
+12. Admin (and later kiosk) on **their own subdomains**, no public link to admin (D-048).

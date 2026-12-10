@@ -2,8 +2,8 @@
 
 | Item | Value |
 | --- | --- |
-| Status | v1.0 – based on the existing Figma Make prototype (`frontend/src/app/App.tsx`) |
-| Last updated | 2026-11-11 |
+| Status | v1.1 – based on the existing Figma Make prototype; one-page booking, checkout confirmations, separate admin app (D-044…D-048) |
+| Last updated | 2026-12-10 |
 | Related | `PRD.md` (features), `RULES.md` (behaviour rules), `ARCHITECTURE.md` (frontend structure) |
 
 ---
@@ -51,7 +51,7 @@ All colours come from CSS variables in `frontend/src/styles/theme.css`, exposed 
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--success` | `#3fae6a` | Confirmed booking, check-in OK (planned) |
+| `--success` | `#3fae6a` | Confirmed booking |
 | `--warning` | `#e0a030` | Hold countdown under 2 minutes |
 | `--danger-text` | `#ef6a4f` | **Error text on dark backgrounds** (see 3.3) |
 | `--seat-available` | `transparent` + `--border` outline | Seat available |
@@ -130,11 +130,12 @@ All of these are presentational (props in, callbacks out, `ER-17`) and accept a 
 | `ShowtimeList` | Start-time chips grouped by room, each with "xx seats left" | available, almost full (< 10%), sold out, sales closed |
 | `TicketCounter` | − / qty / + for Adult, Student and Couple, with unit price and a student/age note | min 0, max limited by `BR-05` |
 | `SeatMap` | See 6.3 | |
-| `SnackPicker` | Snack cards with image, name, price (struck-through + VIP price), quantity stepper | default, VIP discount, inactive |
-| `HoldCountdown` | `mm:ss` with an icon | normal, warning (< 2 min), expired |
-| `BookingSummaryBar` | Fixed bottom bar: seats, breakdown, total, primary CTA (from the prototype) | disabled with reason, loading |
-| `OrderSummary` | Checkout side panel: movie, room, time, seats with ticket types, snacks, VIP discount, total | |
+| `SnackPicker` | Section title "Snacks" (Chọn bắp nước), grouped by type (combos first). Each card: image on the left, then name, description (contents), price (struck-through + VIP price) and a − / qty / + stepper. Grid of 3 columns on desktop, 1 on mobile | default, VIP discount, inactive, max quantity reached (`BR-19a`) |
+| `HoldCountdown` | `mm:ss` with an icon and the label "Seat hold time" / "Thời gian giữ vé" | normal, warning (< 2 min), expired |
+| `BookingSummaryBar` | Fixed bottom bar of the booking page (from the prototype and the reference layout): left – movie title with age badge, room, date and time, seat labels, snack lines (e.g. "1 Combo …, 2 Nước suối …"); right – subtotal and the primary CTA "Book" (Đặt vé). No countdown: the hold does not exist yet | disabled with reason, loading |
+| `OrderSummary` | Checkout side panel (reference layout): movie title + age badge, age-rating meaning line, cinema name and address, date and time (weekday + date), room, ticket count, ticket types, seat type, seat labels, snacks, VIP discount, dashed divider, "Amount to pay" total, and the `HoldCountdown` in its header | guest, member (with contact card) |
 | `Stepper` | Numbered steps with completed, active and upcoming states | guest 3 steps, member 2 steps |
+| `CheckoutConfirmations` | Two required checkboxes (`BR-20a`): "I confirm the viewers meet the age rating" / "Đảm bảo mua vé đúng số tuổi quy định", and "I agree to the terms" / "Đồng ý với điều khoản" with a link to `/terms` (opens in a new tab) | unchecked, checked, error ("Please confirm to continue") |
 | `TicketCard` | Ticket-stub card (prototype `ConfirmView`) with a QR code instead of the fake barcode | screen, print |
 | `VipProgress` | Progress bar of points to VIP, VIP badge and validity date | member, VIP, expiring soon |
 | `LanguageSwitcher` | `VI | EN` toggle in the navbar | |
@@ -166,8 +167,8 @@ All of these are presentational (props in, callbacks out, `ER-17`) and accept a 
 | Orphan violation | The seats that would be left alone pulse with a `--danger-text` outline. A message appears above the summary bar: "Please don't leave seat A4 empty on its own" / "Vui lòng không để trống ghế A4 đơn lẻ". |
 | Count mismatch | Summary bar CTA disabled, with the reason "Select 1 more single seat" / "Chọn thêm 1 ghế đơn" |
 | Mobile | The map scales to fit the width up to a minimum seat size of 22 px, then scrolls horizontally. +/− zoom buttons. The selected-seats chip list stays visible in the summary bar. |
-| Refresh | Polling updates seats in place without layout shift. If a selected seat becomes taken, it is deselected and a toast explains it. |
-| Inventory unavailable | When the seat-map response has `inventoryAvailable=false` (Redis down, `FR-BKG-06a`): held seats cannot be shown, so a banner says "Seat selection is temporarily unavailable, please try again in a moment" / "Tạm thời chưa thể chọn ghế, vui lòng thử lại sau ít phút", and "Continue" stays disabled. Sold seats are still drawn. |
+| Live updates | Seat events (SSE, `ARCHITECTURE.md` §6.9) update seats in place without layout shift; there is no polling. If a selected seat becomes taken, it is deselected and a toast explains it. While the stream is reconnecting, a small "Reconnecting…" / "Đang kết nối lại…" label appears next to the legend; the map reloads when it is back. |
+| Inventory unavailable | When the seat-map response has `inventoryAvailable=false`, or an `inventory` event says `available=false` (Redis down, `FR-BKG-06a`): held seats cannot be shown, so a banner says "Seat selection is temporarily unavailable, please try again in a moment" / "Tạm thời chưa thể chọn ghế, vui lòng thử lại sau ít phút", and "Book" stays disabled. Sold seats are still drawn. |
 | Blocked seats | Blocked at room level by admin; shown with ⊘ in every showtime of that room |
 
 ## 7. Information Architecture
@@ -178,30 +179,32 @@ All of these are presentational (props in, callbacks out, `ER-17`) and accept a 
 Public
 ├── /                         Home (tabs: Now showing | Coming soon)
 ├── /movies/:slug             Movie detail + showtimes
-├── /booking/:showtimeId      Tickets → Seats → Snacks
+├── /booking/:showtimeId      One page: tickets · seat map · snacks · summary bar
 ├── /checkout/:bookingId      (Info →) Payment → Ticket
 │   └── /result               Payment result
 ├── /pay/mock/:paymentId      Demo Pay
 ├── /bookings/lookup          Find my booking
 ├── /membership               Membership program
 ├── /cinema                   Our cinema
+├── /terms                    Terms (VI/EN, linked from checkout)
 └── /account                  Profile · My bookings · Points & VIP   (members)
 
-Admin  /admin
+Admin app – admin.<domain> (separate build, not linked from the public site, ER-26)
 ├── /login
 ├── /                         Dashboard
 ├── /movies  /rooms  /showtimes  /templates  /pricing  /snacks  /bookings  /audit-log
 
 Planned
 ├── Chat widget               (overlay on public pages)
-├── /kiosk/*                  Kiosk mode
-└── /staff/*                  Staff check-in
+└── Kiosk app – kiosk.<domain> (separate build)
 ```
+
+The public app contains none of the admin routes; an unknown path such as `/admin` on the public site shows the normal 404 page.
 
 ### 7.2 Navigation
 
-- **Navbar (public):** logo · Now showing · Coming soon · Our cinema · Membership · *(search icon)* · `VI | EN` · Sign in / account menu. The prototype's location button is removed, and the Admin button moves to the footer as "Admin demo".
-- **Footer:** cinema address and hotline, Find my booking, Admin demo, demo disclaimer ("Portfolio demo – test payments only").
+- **Navbar (public):** logo · Now showing · Coming soon · Our cinema · Membership · *(search icon)* · `VI | EN` · Sign in / account menu. The prototype's location button and Admin button are removed.
+- **Footer:** cinema address and hotline, Find my booking, Terms, demo disclaimer ("Portfolio demo – test payments only"). No admin link (D-048); the admin URL is given only in the README.
 - **Admin sidebar:** keeps the prototype layout; items listed in §8.4.
 
 ## 8. Screen Specifications
@@ -223,29 +226,42 @@ Planned
 4. **Trailer**: 16:9 thumbnail with a play button. Clicking loads the YouTube iframe. If there is no trailer: "Trailer not available".
 5. **Showtimes** (now showing only): `DateStrip` + `ShowtimeList` grouped by room. The prototype's format selector is removed. Coming soon shows "No showtimes yet" with the release date.
 
-### 8.2 Booking (`/booking/:showtimeId`)
+### 8.2 Booking (`/booking/:showtimeId`) – one page
 
-Header: movie title, age badge, room, date, start time; a stepper "Tickets · Seats · Snacks"; and the `HoldCountdown` once a hold exists.
+The whole selection happens on one scrolling page (D-045), following the reference layout: seat map with snacks underneath and a fixed summary bar.
 
-| Step | Content | Leaving the step |
+```
+┌ Header: movie title · age badge · room · date · start time ─────────────────┐
+│ 1. Ticket types   TicketCounter ×3 (Adult · Student · Couple) with prices    │
+│                   student note (BR-27) · T16/T18 age notice (BR-28)          │
+│ 2. Seat map       screen arc · SeatMap · legend (live via SSE)               │
+│ 3. Snacks         "Chọn bắp nước" · SnackPicker (3-column cards with images) │
+└──────────────────────────────────────────────────────────────────────────────┘
+┌ BookingSummaryBar (fixed): title · room · time · seats · snacks │ subtotal [ĐẶT VÉ] ┐
+```
+
+| Section | Content | Behaviour |
 | --- | --- | --- |
-| Tickets | `TicketCounter` ×3 with that day's prices; student note (`BR-27`); age notice for T16/T18 (`BR-28`) | "Choose seats", enabled when at least 1 ticket is chosen |
-| Seats | `SeatMap` + legend; live validation (`BR-07`, `BR-08`) | "Continue" creates the hold (`BR-09`). On `409`: toast + refreshed map. On `422 ORPHAN_SEAT`: highlight the seats. On `503 SEAT_SERVICE_UNAVAILABLE`: inventory-unavailable banner. |
-| Snacks | `SnackPicker` grid, VIP prices if applicable | "Book" goes to `/checkout/:bookingId`. "Back" releases the hold after a confirmation dialog (`BR-10`). |
+| Ticket types | `TicketCounter` ×3 with that day's prices; student note (`BR-27`); age notice for T16/T18 (`BR-28`) | Changing a quantity keeps the selected seats that still fit and explains any mismatch in the summary bar |
+| Seat map | `SeatMap` + legend; live validation (`BR-07`, `BR-08`); live updates (`ER-10b`) | Disabled with the hint "Choose ticket types first" until at least 1 ticket is chosen |
+| Snacks | `SnackPicker`, VIP prices if applicable | Optional; quantities 1–10 per line (`BR-19a`) |
+| Summary bar | `BookingSummaryBar` | **"Book" (Đặt vé)** sends seats and snacks in one request and creates the hold (`BR-09`), then goes to `/checkout/:bookingId`. On `409`: toast + refreshed map, snacks kept. On `422 ORPHAN_SEAT`: highlight the seats and scroll to the map. On `503 SEAT_SERVICE_UNAVAILABLE`: inventory-unavailable banner. |
 
-The `BookingSummaryBar` is always visible: selected seats, ticket breakdown, snacks, total.
+There is no stepper and no `HoldCountdown` on this page, because no hold exists yet. On mobile the summary bar collapses to "n seats · subtotal · Book" with an expandable detail sheet.
 
 ### 8.3 Checkout (`/checkout/:bookingId`)
 
-Two-column layout on desktop (form left, `OrderSummary` + countdown right); on mobile the summary collapses into an accordion at the top.
+Two-column layout on desktop following the reference page: title "Checkout" (Trang thanh toán) and the `Stepper` above the form on the left; the `OrderSummary` card on the right with the `HoldCountdown` ("Seat hold time") in its header. On mobile the summary collapses into an accordion at the top.
 
 | Step | Guest | Member |
 | --- | --- | --- |
-| 1. Customer info | Full name, phone, email (react-hook-form + zod, inline errors) | — (contact card in the summary with an "Edit" link) |
-| 2. Payment | Radio cards: **VNPay (sandbox)** with test card details in a collapsible box, **Demo Pay**. Banner: "Test payment – no real money". | Same |
+| 1. Customer info | Full name, phone, email (react-hook-form + zod, inline errors), then `CheckoutConfirmations`; full-width primary button "Continue" (Tiếp tục). Clicking it validates the form and both boxes and shows inline errors instead of being silently disabled | — (contact card in the summary with an "Edit" link) |
+| 2. Payment | Radio cards: **VNPay (sandbox)** with test card details in a collapsible box, **Demo Pay**. Banner: "Test payment – no real money". | Same, plus `CheckoutConfirmations` above the pay button (members have no step 1) |
 | 3. Ticket | `TicketCard` per booking (QR, code, seats with types, snacks, total), "Print / Save PDF", "Email sent to …", "Book another movie" | Same + "View in My bookings" |
 
-- **Result page** (`/checkout/:id/result`): spinner "Confirming your payment…" while polling; then success (go to step 3), failure ("Payment failed", retry if the hold is still valid), or expired ("Your seats were released", back to the seat map).
+- **Back to booking:** a "Change seats or snacks" link on steps 1–2 opens a confirmation dialog, releases the hold (`BR-10`) and returns to the booking page with the previous selection restored.
+
+- **Result page** (`/checkout/:id/result`): spinner "Confirming your payment…" while polling the booking status; then success (go to step 3), failure ("Payment failed", retry if the hold is still valid), or expired ("Your seats were released", back to the booking page).
 - **Hold expired dialog** (any step): non-dismissible, "Choose seats again".
 
 ### 8.4 Account, membership, lookup, cinema
@@ -254,11 +270,12 @@ Two-column layout on desktop (form left, `OrderSummary` + countdown right); on m
 - **Membership:** explains 5% points on tickets, the VIP threshold, 12-month validity and 15% off snacks; CTA "Create account". Replaces the prototype's paid subscription plans.
 - **Find my booking:** code + email-or-phone form; result shows the `TicketCard`; rate-limit message on `429`.
 - **Our cinema:** cinema photo, address, map link, hotline, opening hours, and room cards (name, capacity, couple seats). Replaces the prototype's 4-cinema page.
+- **Terms (`/terms`):** static VI/EN text page (headings + paragraphs, `.font-body`), linked from checkout and the footer. Content: `TERMS.md` (D-049), i18n namespace `legal`.
 - **Auth:** keep the prototype's sign-in modal (Sign in / Create account tabs). Remove "Continue with Google" for v1.
 
 ### 8.5 Admin
 
-Desktop-first, keeps the prototype sidebar and header (title + "ADMIN" badge).
+A separate app on `admin.<domain>` (`ER-26`), with routes at the root (`/login`, `/movies`, …). Desktop-first, keeps the prototype sidebar and header (title + "ADMIN" badge). It has no link back into customer pages except a plain "View site" link to `https://<domain>`.
 
 | Page | Layout |
 | --- | --- |
@@ -320,13 +337,13 @@ The admin login shows the demo credentials. Deleting seed data shows the `SEED_P
 - **Launcher:** 56 px round gold button at the bottom right, with a chat icon and an unread dot. On booking pages it sits **above** the `BookingSummaryBar` (offset = bar height + 16 px). v1 must keep that corner free of other floating UI.
 - **Panel:** 400 × 640 px on desktop (resizable to full height); full-screen sheet on mobile.
 - **Messages:** user bubbles on the right (gold outline), assistant on the left (`--card`). Quick-reply chips sit under assistant messages. A typing indicator is shown while the reply streams.
-- **Widgets inside messages:** reuse `MovieCard`, `ShowtimeList`, `TicketCounter`, `SnackPicker` and `HoldCountdown` with `density="compact"`. The seat map shows a compact preview with "Open seat map", which opens the full `SeatMap` in a sheet. The final step is a "Continue to payment" card linking to `/checkout/:bookingId`.
+- **Widgets inside messages:** reuse `MovieCard`, `ShowtimeList`, `TicketCounter`, `SnackPicker` and `HoldCountdown` with `density="compact"`. The seat map shows a compact preview with "Open seat map", which opens the full `SeatMap` in a sheet (live through the same seat-event stream). As on the website, the hold is created with seats and snacks together. The final step is a "Continue to payment" card linking to `/checkout/:bookingId`.
 - **Footer note:** "Prices and seats come from the booking system. The assistant may misunderstand questions." Language follows the user's messages (`BR-C-07`).
 - **Rule-only mode** (budget exhausted): the chat shows menu chips (Movies today, Showtimes, FAQ, My booking) instead of free text.
 
 ### 11.2 Kiosk (planned)
 
-- Full-screen, no navbar, no hover states. Designed for **1080 × 1920 portrait** touch screens (it also adapts to landscape).
+- Separate app on `kiosk.<domain>` (`ER-26`). Full-screen, no navbar, no hover states. Designed for **1080 × 1920 portrait** touch screens (it also adapts to landscape).
 - Touch targets ≥ 64 px, body text ≥ 24 px, display text ≥ 48 px, same dark theme with higher contrast.
 - **Flow:**
   1. Idle: poster slideshow + "Touch to print tickets".
@@ -337,12 +354,9 @@ The admin login shows the demo credentials. Deleting seed data shows the `SEED_P
 - A visible 30-second inactivity countdown before reset (`BR-K-07`).
 - **Printed ticket** (80 mm thermal, `@page { size: 80mm auto; margin: 0 }`, 72 mm printable width): cinema name, movie title, age rating, date, time, room, seat, ticket type, price, booking code, QR, and "Student – ID required" when applicable. It reuses the `TicketCard` data model with a `variant="thermal"` layout.
 
-### 11.3 Staff check-in (planned)
+### 11.3 Staff check-in – dropped
 
-- Mobile-first, a camera QR scanner occupies the top half.
-- **Result card:** green ✓ "Valid – Row F seat 7 – Adult", or red ✕ with the reason ("Already checked in at 19:02", "Wrong showtime", "Not paid"). Large text, sound and vibration.
-- "Check student ID" banner for student tickets (`BR-K-06`).
-- Recent scans list, and a manual code entry fallback.
+Removed on 2026-12-10 (D-044). There is no scanner screen.
 
 ## 12. Prototype → Target Mapping
 
@@ -352,11 +366,11 @@ The admin login shows the demo credentials. Deleting seed data shows the `SEED_P
 | `BrowseView` | `HomePage` (hero + tabs + `MovieCard` grid) |
 | `ComingSoonView` (list) | "Coming soon" tab in `HomePage` |
 | `ShowtimesView` | `MovieDetailPage` (info, synopsis, trailer, showtimes); format selector removed |
-| `SeatsView` | `BookingPage` (Tickets → Seats → Snacks), `SeatMap`, `BookingSummaryBar` |
+| `SeatsView` | `BookingPage` (one page: tickets, seat map, snacks), `SeatMap`, `SnackPicker`, `BookingSummaryBar` |
 | `ConfirmView` | `TicketCard` in checkout step 3; QR replaces the fake barcode; booking fee removed |
 | `CinemasView` | `CinemaPage` (one cinema, 5 rooms) |
 | `MembershipsView` | `MembershipPage` (points and VIP) |
 | `SignInModal` | `features/auth/AuthModal` (wired to the API; Google button removed) |
-| `AdminLoginPage`, `AdminPanel` | `/admin/login`, `AdminLayout` |
+| `AdminLoginPage`, `AdminPanel` | Admin app on `admin.<domain>`: `/login`, `AdminLayout` |
 | `AdminMovies` / `AdminShows` / `AdminTheatres` / `AdminLocation` | Movies / Showtimes + Templates / Rooms / removed |
 | £ prices, UK ratings, London data | VND, P/K/T13/T16/T18, Vietnamese cinema data |

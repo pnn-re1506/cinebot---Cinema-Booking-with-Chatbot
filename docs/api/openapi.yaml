@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: CineBot API
-  version: 1.0.0
-  summary: Cinema booking API (web v1; reused later by the chatbot and the kiosk)
+  version: 1.1.0
+  summary: Cinema booking API (web v1 public and admin apps; reused later by the chatbot and the kiosk)
   description: |
     Contract-first API for CineBot (`docs/RULES.md` ER-24). The backend implements this file exactly;
     the frontend generates its types from it.
@@ -21,7 +21,9 @@ servers:
   - url: http://localhost:8080
     description: Local backend
   - url: http://localhost:5173
-    description: Frontend dev server (proxies /api)
+    description: Public app dev server (proxies /api)
+  - url: http://localhost:5174
+    description: Admin app dev server (proxies /api; admin.<domain> in production)
 
 tags:
   - name: Catalogue
@@ -234,8 +236,8 @@ paths:
       description: |
         Status per seat (BR-07): SOLD from PostgreSQL, HELD from Redis, BLOCKED = inactive seat in the room layout.
         With `X-Booking-Token`, seats held by that booking are `HELD_BY_YOU`.
-        If Redis is unavailable, `inventoryAvailable=false`: holds are unknown (never reported as HELD) and the client must disable "Continue".
-        Never cached. Clients poll every 5 s while visible.
+        If Redis is unavailable, `inventoryAvailable=false`: holds are unknown (never reported as HELD) and the client must disable "Book".
+        Never cached. Clients do not poll: they keep the map fresh with `getSeatEvents` and reload it on every `ready` event (ER-10b).
       security:
         - {}
         - bookingToken: []
@@ -266,15 +268,75 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /api/showtimes/{showtimeId}/seat-events:
+    get:
+      tags: [Showtimes]
+      operationId: getSeatEvents
+      summary: Live seat changes (Server-Sent Events)
+      description: |
+        Long-lived `text/event-stream` (`ARCHITECTURE.md` §6.9, ER-10b). Events:
+        - `ready` – `SeatStreamReady`, sent once per connection; the client then reloads `getSeatMap`.
+        - `seats` – `SeatEvent`, a hold (`HELD`), release or expiry (`RELEASED`), or sale (`SOLD`). Never contains booking ids.
+        - `inventory` – `InventoryEvent`, Redis lost (`available=false`) or restored (`true`).
+        - Comment lines `: ping` every 15 s (heartbeat).
+        The stream sends `retry: 3000` and closes after 30 minutes; `EventSource` reconnects automatically.
+        Concurrent streams are capped per client IP (`RATE_LIMITED` before the stream opens).
+      parameters:
+        - $ref: '#/components/parameters/ShowtimeId'
+      responses:
+        '200':
+          description: Event stream. Each `data` line holds one JSON object of the listed schemas.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                const: no-cache
+            X-Accel-Buffering:
+              description: Disables proxy buffering
+              schema:
+                type: string
+                const: 'no'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: '`data` payload of each event, by event name: `ready` → SeatStreamReady, `seats` → SeatEvent, `inventory` → InventoryEvent'
+                contentMediaType: application/json
+                contentSchema:
+                  oneOf:
+                    - $ref: '#/components/schemas/SeatStreamReady'
+                    - $ref: '#/components/schemas/SeatEvent'
+                    - $ref: '#/components/schemas/InventoryEvent'
+              example: |
+                retry: 3000
+
+                event: ready
+                data: {"showtimeId":4211}
+
+                event: seats
+                data: {"type":"HELD","seatIds":[57,58]}
+
+                : ping
+
+                event: seats
+                data: {"type":"RELEASED","seatIds":[57,58]}
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
   # ------------------------------------------------------------------ Bookings
   /api/bookings:
     post:
       tags: [Bookings]
       operationId: createBooking
-      summary: Hold seats (creates a HOLDING booking)
+      summary: Hold seats with the chosen snacks (creates a HOLDING booking)
       description: |
-        Validates BR-05, BR-07, BR-08, BR-23, BR-24, holds the seats in Redis for `holdMinutes` (BR-09),
-        snapshots prices (BR-04) and releases the owner's previous hold (BR-10).
+        Called by the "Book" button of the one-page booking screen (BR-09).
+        Validates BR-05, BR-07, BR-08, BR-19a, BR-23, BR-24, holds the seats in Redis for `holdMinutes` (BR-09),
+        saves the snack lines with the VIP discount snapshot (BR-19), snapshots prices (BR-04)
+        and releases the owner's previous hold (BR-10). Invalid or inactive snacks are rejected
+        (`VALIDATION_FAILED`) before any seat is held.
         The owner is the member (bearer token) or, for guests, `X-Client-Id`.
         `bookingToken` is returned **only here**; the client stores it for booking-scoped calls.
       security:
@@ -293,6 +355,9 @@ paths:
               showtimeId: 4211
               quantities: { adult: 1, student: 1, couple: 0 }
               seatIds: [57, 58]
+              snacks:
+                - { snackId: 3, quantity: 1 }
+                - { snackId: 7, quantity: 2 }
       responses:
         '201':
           description: Seats held
@@ -358,7 +423,7 @@ paths:
     delete:
       tags: [Bookings]
       operationId: releaseBooking
-      summary: Release the hold (customer goes back to the seat map)
+      summary: Release the hold (customer goes back to the booking page)
       description: Only in `HOLDING` (→ `RELEASED`, BR-10). Releasing an already released or expired booking is a no-op (204).
       security:
         - bookingToken: []
@@ -380,7 +445,9 @@ paths:
       tags: [Bookings]
       operationId: replaceBookingSnacks
       summary: Replace the snack lines of a booking
-      description: Only in `HOLDING`. An empty list removes all snacks. VIP discount is evaluated now and snapshotted (BR-19).
+      description: |
+        Only in `HOLDING`. An empty list removes all snacks. VIP discount is evaluated now and snapshotted (BR-19).
+        The web v1 flow sends snacks with `createBooking` and does not call this; it stays for the chatbot.
       security:
         - bookingToken: []
         - bearerAuth: []
@@ -456,6 +523,7 @@ paths:
         Only in `HOLDING`. Extends the Redis hold by the 2-minute grace (BR-11); if the hold was lost → 410.
         Creates a payment `INITIATED` with a new `txnRef` and moves the booking to `PENDING_PAYMENT`.
         Guests must have set customer info first (`CUSTOMER_INFO_REQUIRED`). Members default to their profile.
+        `ageConfirmed` and `termsAccepted` must both be `true` (BR-20a), otherwise `VALIDATION_FAILED`.
       security:
         - bookingToken: []
         - bearerAuth: []
@@ -467,6 +535,10 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/StartPaymentRequest'
+            example:
+              provider: MOCK
+              ageConfirmed: true
+              termsAccepted: true
       responses:
         '201':
           description: Payment created; redirect the browser to `redirectUrl`
@@ -1941,9 +2013,11 @@ components:
       enum: [INITIATED, SUCCEEDED, FAILED, EXPIRED]
     TicketStatus:
       type: string
+      description: '`CHECKED_IN` is reserved by the V1 schema and never returned (no check-in, D-044).'
       enum: [VALID, CHECKED_IN, VOID]
     Role:
       type: string
+      description: '`STAFF` is reserved by the V1 schema, never assigned and has no permissions (D-044).'
       enum: [CUSTOMER, STAFF, ADMIN]
     ShowtimeAvailability:
       type: string
@@ -2129,7 +2203,7 @@ components:
           type: [string, 'null']
         demoMode:
           type: boolean
-          description: Shows the demo banner and admin demo credentials
+          description: Shows the demo banner (public app) and the demo credentials on the admin app's login page only
         rooms:
           type: array
           items:
@@ -2354,6 +2428,42 @@ components:
           items:
             type: integer
             format: int64
+        snacks:
+          type: array
+          maxItems: 20
+          default: []
+          description: Snack lines chosen on the booking page (BR-19a). Each snackId at most once; inactive snacks are rejected (VALIDATION_FAILED).
+          items:
+            $ref: '#/components/schemas/SnackLineInput'
+    SeatStreamReady:
+      type: object
+      description: '`ready` event of `getSeatEvents`; the client reloads the seat map'
+      required: [showtimeId]
+      properties:
+        showtimeId:
+          type: integer
+          format: int64
+    SeatEvent:
+      type: object
+      description: '`seats` event of `getSeatEvents`. Never contains booking ids or owners (ER-10b).'
+      required: [type, seatIds]
+      properties:
+        type:
+          type: string
+          enum: [HELD, RELEASED, SOLD]
+        seatIds:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            format: int64
+    InventoryEvent:
+      type: object
+      description: '`inventory` event of `getSeatEvents`; mirrors `SeatMap.inventoryAvailable`'
+      required: [available]
+      properties:
+        available:
+          type: boolean
     CreateBookingResponse:
       type: object
       required: [booking, bookingToken]
@@ -2558,10 +2668,18 @@ components:
           maxLength: 254
     StartPaymentRequest:
       type: object
-      required: [provider]
+      required: [provider, ageConfirmed, termsAccepted]
       properties:
         provider:
           $ref: '#/components/schemas/PaymentProvider'
+        ageConfirmed:
+          type: boolean
+          const: true
+          description: The customer confirmed the viewers meet the movie's age rating (BR-20a)
+        termsAccepted:
+          type: boolean
+          const: true
+          description: The customer accepted the terms (BR-20a)
     PaymentInit:
       type: object
       required: [paymentId, provider, redirectUrl, expiresAt]

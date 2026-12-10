@@ -8,13 +8,15 @@ alwaysApply: false
 
 ## Structure (`ARCHITECTURE.md` §11)
 - `pages/` thin route components; logic in `features/<feature>/`; shared UI in `components/`.
-- Routes are registered in `app/router.tsx` (integrator-owned); replace your page file only.
+- Separate apps per subdomain (`ARCHITECTURE.md` §11.1, `ER-26`): `apps/public` (`<domain>`) and `apps/admin` (`admin.<domain>`, routes without `/admin` prefix). Routes are registered in `apps/<app>/router.tsx` (integrator-owned); replace your page file only.
+- Never import admin pages, features or `admin-*` namespaces from the public app, and never link to the admin site from it (a CI check scans `dist/public`).
 
 ## Data and state (`ER-18`)
 - API types only from `lib/api/schema.d.ts` (generated from `openapi.yaml`). No hand-written API types.
 - All requests through `lib/api/client.ts` (adds auth, `Accept-Language`, `X-Booking-Token`, `X-Client-Id`).
 - Server data: TanStack Query. Booking flow: Zustand store (sessionStorage). Access token in memory only.
 - Mocks: your feature's MSW file `mocks/handlers/<feature>.ts`, shaped exactly like the contract.
+- Seat map freshness: `lib/seatEvents.ts` (SSE) patches the seat-map query cache and reloads it on every `ready`; never poll the seat map (`ER-10b`).
 
 ## UI
 - Text only via i18n keys in your namespace, in **both** `vi` and `en` (`ER-16`). Errors: map `code` → `errors:<CODE>`.
