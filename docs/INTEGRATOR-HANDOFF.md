@@ -33,14 +33,14 @@ Last updated: 2026-12-10 (Wave 1 in progress; design change D-044…D-048 docume
 ## 3. Sources of truth (read in this order)
 
 1. `.cursor/rules/project-core.mdc` (always applied) and the other `.cursor/rules/*.mdc`
-2. `docs/PROGRESS.md` – status, decision log (D-001…D-049), open questions (Q2…Q13), changelog
+2. `docs/PROGRESS.md` – status, decision log (D-001…D-051), open questions (Q2…Q13), changelog
 3. `docs/AGENT-EXECUTION-PLAN.md` – §1 mechanics, §3 waves, §4 ownership and Flyway ranges, §5 task cards, §6 prompt template and checks, §7 gates, §8 port catalogue, §9 skills per task
 4. `docs/RULES.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN.md`, `docs/PRD.md`, `docs/api/openapi.yaml`, `shared/fixtures/*.json`
 
 ## 4. Per-wave routine (what actually worked in Wave 0)
 
 1. **Commit everything first.** Worktrees are created from committed `HEAD`.
-2. **Launch** all tasks of the wave in **one message**, one call each: `CallDynamicTool` → namespace `cursor`, tool `Task`, arguments `description`, `prompt`, `subagent_type: "best-of-n-runner"`, `model: "grok-4.7-high-fast"`, `run_in_background: true`. Do not poll; a notification arrives when each finishes. Tell the owner briefly what is running.
+2. **Launch** all tasks of the wave in **one message**, one call each: `CallDynamicTool` → namespace `cursor`, tool `Task`, arguments `description`, `prompt`, `subagent_type: "best-of-n-runner"`, `model: "grok-4.7-xhigh"` (D-051; `grok-4.7-high-fast` is no longer offered), `run_in_background: true`. Do not poll; a notification arrives when each finishes. Tell the owner briefly what is running.
 3. **Prompt** = §6.1 template, fully self-contained (workers have no chat context). Structure used in Wave 0:
    - role + task id; "Repository: your current git worktree (own branch from main at <sha>)";
    - environment: Windows/PowerShell, Docker Desktop running, JDK 21, Node 22, pnpm 12.4.2 (`minimumReleaseAge` 7 days);

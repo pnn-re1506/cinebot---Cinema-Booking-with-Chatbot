@@ -8,7 +8,7 @@ Last updated: 2026-12-10 (after Wave 1, 6 of 7 tasks; design change D-044…D-04
 
 ## How the work is done
 
-- The integrator (the main chat) writes the API contract and shared files, prepares one **task card** per job, and launches **Grok 4.7 high fast** agents in parallel. Each agent may edit only the folders its task owns.
+- The integrator (the main chat) writes the API contract and shared files, prepares one **task card** per job, and launches worker agents in parallel (**Grok 4.7 high fast** in Waves 0–1, **Grok 4.7 xhigh** from now on, D-051). Each agent may edit only the folders its task owns.
 - When a wave finishes, the integrator reviews each task (ownership, tests, contract), merges it into `main`, re-runs every test, fixes small issues in shared files, and updates the docs. That checkpoint is a **gate** (G0, G1, …).
 - Every commit is free of the `Co-authored-by: Cursor` trailer (a local `commit-msg` hook strips it).
 

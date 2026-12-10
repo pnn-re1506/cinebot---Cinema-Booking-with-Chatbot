@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Purpose | Split the v1 build (`IMPLEMENTATION-PLAN.md`) into tasks that several AI coding agents can run **in parallel, consistently and correctly** |
-| Worker model | Grok 4.7 high fast (`grok-4.7-high-fast`) |
+| Worker model | Grok 4.7 xhigh (`grok-4.7-xhigh`, D-051; Waves 0–1 used `grok-4.7-high-fast`) |
 | Integrator | One strong model plus the project owner (contract, shared files, reviews, merges, gates) |
 | Sources of truth | `PRD.md`, `RULES.md`, `ARCHITECTURE.md`, `DESIGN.md`, `docs/api/openapi.yaml` (after Wave 0) |
 | Last updated | 2026-12-10 (one-page booking, SSE, subdomain apps, no check-in: D-044…D-048; new integrator task IX-1) |
@@ -26,7 +26,7 @@ Parallel agents fail in three predictable ways: they make conflicting assumption
 
 ### 1.1 Execution mechanics
 
-- Each task runs as a **separate subagent in its own git worktree and branch**, using Cursor's `best-of-n-runner` subagent type with model `grok-4.7-high-fast`. The branch name is `agent/<task-id>-<slug>`, for example `agent/b5a-seat-inventory`.
+- Each task runs as a **separate subagent in its own git worktree and branch**, using Cursor's `best-of-n-runner` subagent type with model `grok-4.7-xhigh` (D-051). The branch name is `agent/<task-id>-<slug>`, for example `agent/b5a-seat-inventory`.
 - **Worktrees are created from committed `HEAD`.** Before launching a wave, everything the agents need must be committed: docs, `.cursor/rules`, and the previous wave's merges.
 - Tasks in the same wave run at the same time. A wave starts only after the previous gate has passed.
 - The integrator merges task branches into `main` in the order listed for the wave, rebasing later branches if needed.
@@ -61,7 +61,7 @@ A task that touches only one side runs only that side's commands. The integrator
 | --- | --- |
 | **Owner (human)** | Answers product questions. Creates external accounts (VNPay sandbox, hosting, SMTP). Approves each gate. |
 | **Integrator** | Writes and owns the contract (W0-1). Owns shared files. Launches agents with the task cards (§5). Reviews and merges. Runs the gates (§7). Updates `PROGRESS.md`. |
-| **Worker agents (Grok 4.7 high fast)** | Each executes exactly one task card inside its owned paths. Delivers code, tests and a report in the format of §6.1. |
+| **Worker agents (Grok 4.7 xhigh)** | Each executes exactly one task card inside its owned paths. Delivers code, tests and a report in the format of §6.1. |
 
 ---
 
