@@ -11,7 +11,19 @@
     "morePosters": "Phim khác",
     "empty": "Chưa có phim trong mục này",
     "emptyGenre": "Không có phim thuộc thể loại này",
-    "loading": "Đang tải phim"
+    "loading": "Đang tải phim",
+    "heroLabel": "Phim đang chiếu",
+    "heroLoading": "Đang tải phần giới thiệu",
+    "heroDots": "Chọn phim nổi bật",
+    "previousMovie": "Phim trước",
+    "nextMovie": "Phim sau",
+    "showMovie": "Xem phim {{current}} trên {{total}}, {{title}}",
+    "slideLabel": "{{current}} trên {{total}}, {{title}}",
+    "roleCarousel": "băng chuyền",
+    "roleSlide": "trang chiếu",
+    "posterRow": "Poster phim",
+    "previousPosters": "Trang áp phích trước",
+    "nextPosters": "Trang áp phích sau"
   },
   "card": {
     "details": "Thông tin phim {{title}}",

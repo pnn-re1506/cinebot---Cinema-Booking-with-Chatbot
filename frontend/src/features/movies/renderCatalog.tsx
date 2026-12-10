@@ -25,7 +25,7 @@ export function renderCatalog(path: string): ReturnType<typeof render> {
   );
 }
 
-function installPointerPolyfills(): void {
+export function installPointerPolyfills(): void {
   const prototype = HTMLElement.prototype;
   if (typeof prototype.hasPointerCapture !== "function") {
     prototype.hasPointerCapture = () => false;
@@ -38,5 +38,38 @@ function installPointerPolyfills(): void {
   }
   if (typeof Element.prototype.scrollIntoView !== "function") {
     Element.prototype.scrollIntoView = () => undefined;
+  }
+  if (typeof globalThis.ResizeObserver !== "function") {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+    };
+  }
+  if (typeof globalThis.IntersectionObserver !== "function") {
+    globalThis.IntersectionObserver = class IntersectionObserver {
+      readonly root: Element | Document | null = null;
+      readonly rootMargin = "";
+      readonly thresholds: ReadonlyArray<number> = [];
+      observe(): void {}
+      unobserve(): void {}
+      disconnect(): void {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+    };
+  }
+  if (typeof window.matchMedia !== "function") {
+    window.matchMedia = (query: string): MediaQueryList =>
+      ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        dispatchEvent: () => false,
+      }) as MediaQueryList;
   }
 }
